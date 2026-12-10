@@ -70,7 +70,7 @@ table.cart td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align
 table.cart input{padding:5px;font-size:15px;width:80px;text-align:right}
 table.cart input.q{width:62px}
 table.cart input.wy{width:78px;text-align:center}
-table.cart select.ms{font-size:15px;padding:4px;width:auto}
+table.cart select.ms{max-width:96px;font-size:15px;padding:4px;width:auto}
 .gh td{background:#efe5d8;font-weight:700;font-size:13px;text-transform:uppercase;color:var(--mut)}
 .flag{color:var(--warn);font-size:14px}
 .x{background:none;border:0;color:#a00;cursor:pointer;font-size:20px}
@@ -402,6 +402,10 @@ function setMat(id,v){const l=S.lines.find(x=>x.id===id);if(!l||!l.src)return;l.
 function setWys(id,v){const l=S.lines.find(x=>x.id===id);if(!l)return;l.wys=String(v).trim();
  {const n0=num(String(v).replace(',','.'));if(n0>0&&/^[\d.,\s]+$/.test(l.wys))l.wys=n0>10?Math.round(n0)+' cm':PL(n0)+' m'}
  if(l.src){const n=num(String(v).replace(',','.'));l.src.h=n>0?n:'';reLine(l)}save();renderCart(true)}
+function setSzer(id,v){const l=S.lines.find(x=>x.id===id);if(!l)return;
+ if(l.src&&(l.src.kind==='dwu'||l.src.kind==='prs')&&WIDTHS[l.src.kind]&&WIDTHS[l.src.kind][l.src.sys]){l.src.w=num(v);reLine(l);l.sz=PL(num(v))+' m'}
+ else{const n0=num(String(v).replace(',','.'));l.sz=(n0>0&&/^[\d.,\s]+$/.test(String(v)))?(n0>10?Math.round(n0)+' cm':PL(n0)+' m'):String(v).trim()}
+ save();renderCart(true)}
 function setLine(id,k,v){const l=S.lines.find(x=>x.id===id);if(!l)return;l[k]=num(v);if(k==='cena')l.man=true;save();renderCart(true)}
 function totals(){return totalsOf(S.lines,S.rabat)}
 function totalsOf(lines,rabat){
@@ -432,13 +436,14 @@ function renderCart(keepFocus){
   ${S.vers.length>1?'<button class="vtab add" onclick="delVer()" title="Usuń wersję">🗑</button>':''}</div>`;
  if(!S.lines.length)h+=`<div class="empty">Pusto. Dodaj pozycje z zakładek powyżej.</div>`;
  else{
-  h+=`<div style="overflow:auto"><table class="cart"><tr><th>Pozycja</th><th>Materiał</th><th>Wys.</th><th>Ilość</th><th>Cena j.</th><th>Wartość</th><th></th></tr>`;
+  h+=`<div style="overflow:auto"><table class="cart"><tr><th>Pozycja</th><th>Materiał</th><th>Wys.</th><th>Szer.</th><th>Ilość</th><th>Cena j.</th><th>Wartość</th><th></th></tr>`;
   Object.keys(g).forEach(k=>{
-   h+=`<tr class="gh"><td colspan="7">${esc(k)}</td></tr>`;
+   h+=`<tr class="gh"><td colspan="8">${esc(k)}</td></tr>`;
    g[k].forEach(l=>{
     h+=`<tr><td><span class="enm" title="Dwuklik = edytuj opis pozycji (trafia do oferty PDF)" ondblclick="editNm(this,${l.id})">${esc(l.nazwa)}</span>${l.page?` <span class="note">(PDF str. ${l.page})</span>`:''}${l.flag.map(f=>`<div class="flag">⚠ ${esc(f)}</div>`).join('')}</td>
     <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'im',this.value)">${[['popiel','jasny popiel'],['antracyt','antracyt'],['melanz','melanż'],['corten','corten']].map(x=>`<option value="${x[0]}"${l.lki.im===x[0]?' selected':''}>${x[1]}</option>`).join('')}</select>`:''}${l.lki?'':(l.src&&MATS_SYS.includes(l.src.sys))?`<select class="ms" onchange="setMat(${l.id},this.value)"><option value="stal"${l.src.mat!=='alu'?' selected':''}>OC</option><option value="alu"${l.src.mat==='alu'?' selected':''}>Alu</option></select>`:'<span class="note">—</span>'}</td>
-    <td>${l.lki?`<div class="note">wys.</div><select class="ms" onchange="setLki(${l.id},'h',num(this.value))">${LKI_H.map(x=>`<option value="${x}"${num(l.lki.h)===x?' selected':''}>${PL(x)} m</option>`).join('')}</select><div class="note">szer.</div><select class="ms" onchange="setLki(${l.id},'w',num(this.value))">${[0.5,1,1.5].map(x=>`<option value="${x}"${num(l.lki.w)===x?' selected':''}>${PL(x)} m</option>`).join('')}</select>`:`<input class="wy" type="text" value="${esc(l.wys||'')}" placeholder="—" onchange="setWys(${l.id},this.value)">`}</td>
+    <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'h',num(this.value))">${LKI_H.map(x=>`<option value="${x}"${num(l.lki.h)===x?' selected':''}>${PL(x)} m</option>`).join('')}</select>`:`<input class="wy" type="text" value="${esc(l.wys||'')}" placeholder="—" onchange="setWys(${l.id},this.value)">`}</td>
+    <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'w',num(this.value))">${[0.5,1,1.5].map(x=>`<option value="${x}"${num(l.lki.w)===x?' selected':''}>${PL(x)} m</option>`).join('')}</select>`:((l.src&&(l.src.kind==='dwu'||l.src.kind==='prs')&&(WIDTHS[l.src.kind]||{})[l.src.sys])?`<select class="ms" onchange="setSzer(${l.id},this.value)">${WIDTHS[l.src.kind][l.src.sys].map(x=>`<option value="${x}"${num(l.src.w)===num(x)?' selected':''}>${PL(num(x))} m</option>`).join('')}</select>`:`<input class="wy" type="text" value="${esc(l.sz||'')}" placeholder="—" onchange="setSzer(${l.id},this.value)">`)}</td>
     <td><input class="q" data-k="q${l.id}" type="text" inputmode="decimal" value="${l.qty}" onchange="setLine(${l.id},'qty',this.value)"><div class="note">${esc(l.unit)}</div></td>
     <td><input data-k="c${l.id}" type="text" inputmode="decimal" value="${l.cena}" onchange="setLine(${l.id},'cena',this.value)"></td>
     <td style="text-align:right;white-space:nowrap"><b>${fmt(l.qty*l.cena)}</b></td>
