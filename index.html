@@ -69,6 +69,8 @@ table.cart th{background:var(--blk);color:#fff;border-bottom:3px solid var(--red
 table.cart td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 table.cart input{padding:5px;font-size:15px;width:80px;text-align:right}
 table.cart input.q{width:62px}
+table.cart input.wy{width:78px;text-align:center}
+table.cart select.ms{font-size:15px;padding:4px;width:auto}
 .gh td{background:#efe5d8;font-weight:700;font-size:13px;text-transform:uppercase;color:var(--mut)}
 .flag{color:var(--warn);font-size:14px}
 .x{background:none;border:0;color:#a00;cursor:pointer;font-size:20px}
@@ -312,7 +314,8 @@ const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)&
 /* ===================== WYCENA POZYCJI ===================== */
 function lookup(o){
  // o: sys,kind,mat('stal'|'alu'),prof,w,h,orient('poz'|'pion'|'mieszana'),kat,przes
- const m=o.mat==='alu'?1:0,w=+o.w,h=Math.min(6,Math.max(0.3,num(o.h)||1.5));
+ const m=o.mat==='alu'?1:0,w=+o.w,hraw=num(o.h),hasH=hraw>0,hm=hraw>10?hraw/100:hraw,h=Math.min(6,Math.max(0.3,hm||1.5));
+ const hTxt=hasH?(hraw>10?Math.round(hraw)+' cm':PL(hraw)+' m'):'';
  let base=null,unit='szt.',flag=[],qtyMul=1;
  const pageOf=(PAGE[o.sys]||{});const page=typeof pageOf==='number'?pageOf:pageOf[o.kind];
  const gi=(w===5?2:0)+m;
@@ -356,13 +359,13 @@ function lookup(o){
  const profTxt=(o.sys==='grzebien'||o.sys==='palisada')?(o.sys==='palisada'&&o.orient==='mieszana'?'80x20 mieszana':o.prof):'';
  let nm=KINDS[o.kind]+' — '+SYS[o.sys].toLowerCase()+(profTxt?' '+profTxt:'')+', '+mat;
  if(o.kind==='dwu'||o.kind==='prs')nm+=', '+w+' m';
- if(o.kind==='prz'&&(o.sys==='grzebien'))nm+=', wys. '+(h>1.5?'1,5–2 m':'do 1,5 m');
- if(o.kind==='prz'&&(o.sys==='palisada'||o.sys==='zaluzja'))nm+=', wys. '+PL(h)+' m';
+ if(o.kind==='prz'&&(o.sys==='grzebien'))nm+=', wys. '+(hasH?hTxt:(h>1.5?'1,5–2 m':'do 1,5 m'));
+ if(o.kind==='prz'&&(o.sys==='palisada'||o.sys==='zaluzja'))nm+=', wys. '+(hasH?hTxt:PL(h)+' m');
  if(o.sys==='palisada'&&o.orient==='pion')nm+=', pionowa';
  if(o.kind==='fur')nm+=' 1 m';
  if(h>2&&(o.kind!=='prs'&&o.kind!=='dwu'))flag.push('Wysokość >2 m — poza cennikiem, wycena indywidualna');
  const wid=(o.kind==='dwu'||o.kind==='prs')?w+' m':(o.kind==='fur'?'1 m':'');
- const hgt=o.kind==='prz'?(o.sys==='grzebien'?(h>1.5?'1,5–2 m':'do 1,5 m'):PL(h)+' m'):((o.sys==='d3'&&o.kind==='fur')||true?'1–2 m':'');
+ const hgt=hasH?hTxt:(o.kind==='prz'?(o.sys==='grzebien'?(h>1.5?'1,5–2 m':'do 1,5 m'):PL(h)+' m'):'1–2 m');
  return {price:base==null?null:r2(base),unit,flag,nm,page,mulH:(unit==='m²')?h:1,wid,hgt};
 }
 
@@ -373,13 +376,21 @@ function addFromLookup(o,qty,manual,grupa){
  if(price==null)return false;
  let q=qty,nm=r.nm;
  if(r.unit==='m²'){q=r2(qty*r.mulH);nm+=' ('+PL(qty)+' mb × '+PL(r.mulH)+' m)'}
- addLine({grupa:grupa||KINDS[o.kind]+(o.kind==='prz'?'':(o.kind==='fur'?'':'')),nazwa:nm,qty:q,unit:r.unit,cena:price,flag:r.flag.concat(manual>0?['Cena wpisana ręcznie']:[]),page:r.page,sz:r.wid,wys:r.hgt,src:Object.assign({},o),man:manual>0});
+ addLine({mb:(r.unit==='m²')?qty:undefined,grupa:grupa||KINDS[o.kind]+(o.kind==='prz'?'':(o.kind==='fur'?'':'')),nazwa:nm,qty:q,unit:r.unit,cena:price,flag:r.flag.concat(manual>0?['Cena wpisana ręcznie']:[]),page:r.page,sz:r.wid,wys:r.hgt,src:Object.assign({},o),man:manual>0});
  return true;
 }
 function delLine(id){S.lines=S.lines.filter(l=>l.id!==id);save();renderCart()}
 function editNm(el,id){el.contentEditable='true';el.classList.add('ed');el.focus();document.getSelection().selectAllChildren(el);
- const done=ok=>{el.onblur=el.onkeydown=null;el.contentEditable='false';el.classList.remove('ed');const l=S.lines.find(x=>x.id===id);const t=el.textContent.replace(/\s+/g,' ').trim();if(ok&&l&&t){l.nazwa=t;save()}renderCart(true)};
+ const done=ok=>{el.onblur=el.onkeydown=null;el.contentEditable='false';el.classList.remove('ed');const l=S.lines.find(x=>x.id===id);const t=el.textContent.replace(/\s+/g,' ').trim();if(ok&&l&&t){l.nazwa=t;l.nmEdit=true;save()}renderCart(true)};
  el.onblur=()=>done(true);el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();done(true)}else if(e.key==='Escape'){e.preventDefault();done(false)}}}
+function reLine(l){const r=lookup(l.src);
+ if(!l.man){l.cena=r.price>0?r.price:0;l.flag=r.flag.slice();if(!(r.price>0))l.flag.unshift('BRAK CENY w cenniku — wpisz ręcznie')}
+ if(!l.nmEdit){let nm=r.nm;if(r.unit==='m²'&&l.mb>0){l.qty=r2(l.mb*r.mulH);nm+=' ('+PL(l.mb)+' mb × '+PL(r.mulH)+' m)'}l.nazwa=nm}
+ else if(l.src.mat){l.nazwa=l.nazwa.replace(/(stal OC|alu(minium)?)(?![a-ząćęłńóśźż])/i,l.src.mat==='alu'?'alu':'stal OC')}}
+function setMat(id,v){const l=S.lines.find(x=>x.id===id);if(!l||!l.src)return;l.src.mat=v;reLine(l);save();renderCart(true)}
+function setWys(id,v){const l=S.lines.find(x=>x.id===id);if(!l)return;l.wys=String(v).trim();
+ {const n0=num(String(v).replace(',','.'));if(n0>0&&/^[\d.,\s]+$/.test(l.wys))l.wys=n0>10?Math.round(n0)+' cm':PL(n0)+' m'}
+ if(l.src){const n=num(String(v).replace(',','.'));l.src.h=n>0?n:'';reLine(l)}save();renderCart(true)}
 function setLine(id,k,v){const l=S.lines.find(x=>x.id===id);if(!l)return;l[k]=num(v);if(k==='cena')l.man=true;save();renderCart(true)}
 function totals(){return totalsOf(S.lines,S.rabat)}
 function totalsOf(lines,rabat){
@@ -408,11 +419,13 @@ function renderCart(keepFocus){
   ${S.vers.length>1?'<button class="vtab add" onclick="delVer()" title="Usuń wersję">🗑</button>':''}</div>`;
  if(!S.lines.length)h+=`<div class="empty">Pusto. Dodaj pozycje z zakładek powyżej.</div>`;
  else{
-  h+=`<div style="overflow:auto"><table class="cart"><tr><th>Pozycja</th><th>Ilość</th><th>Cena j.</th><th>Wartość</th><th></th></tr>`;
+  h+=`<div style="overflow:auto"><table class="cart"><tr><th>Pozycja</th><th>Materiał</th><th>Wys.</th><th>Ilość</th><th>Cena j.</th><th>Wartość</th><th></th></tr>`;
   Object.keys(g).forEach(k=>{
-   h+=`<tr class="gh"><td colspan="5">${esc(k)}</td></tr>`;
+   h+=`<tr class="gh"><td colspan="7">${esc(k)}</td></tr>`;
    g[k].forEach(l=>{
     h+=`<tr><td><span class="enm" title="Dwuklik = edytuj opis pozycji (trafia do oferty PDF)" ondblclick="editNm(this,${l.id})">${esc(l.nazwa)}</span>${l.page?` <span class="note">(PDF str. ${l.page})</span>`:''}${l.flag.map(f=>`<div class="flag">⚠ ${esc(f)}</div>`).join('')}</td>
+    <td>${(l.src&&MATS_SYS.includes(l.src.sys))?`<select class="ms" onchange="setMat(${l.id},this.value)"><option value="stal"${l.src.mat!=='alu'?' selected':''}>OC</option><option value="alu"${l.src.mat==='alu'?' selected':''}>Alu</option></select>`:'<span class="note">—</span>'}</td>
+    <td><input class="wy" type="text" value="${esc(l.wys||'')}" placeholder="—" onchange="setWys(${l.id},this.value)"></td>
     <td><input class="q" data-k="q${l.id}" type="text" inputmode="decimal" value="${l.qty}" onchange="setLine(${l.id},'qty',this.value)"><div class="note">${esc(l.unit)}</div></td>
     <td><input data-k="c${l.id}" type="text" inputmode="decimal" value="${l.cena}" onchange="setLine(${l.id},'cena',this.value)"></td>
     <td style="text-align:right;white-space:nowrap"><b>${fmt(l.qty*l.cena)}</b></td>
@@ -477,7 +490,8 @@ function tytulWersji(L){
 const fm=t=>String(t||'').replace(/(\d),(\d)/g,'$1.$2').replace(/ m\b/g,'m');
 const _cv=document.createElement('canvas').getContext('2d');_cv.font='12px Arial';
 const nLines=t=>{const w=_cv.measureText(String(t)).width;return w<=212?1:(w<=410?2:3)};
-const rowH=l=>Math.max(26,13*nLines(l.nazwa)+11);
+const pdfNm=l=>(!l.nmEdit&&l.src&&KINDS[l.src.kind])?KINDS[l.src.kind]:l.nazwa;
+const rowH=l=>Math.max(26,13*nLines(pdfNm(l))+11);
 function blokSlot(y,title,sub,rows,sumRows){
  const trs=rows.map(r=>`<tr style="height:${r.h||26}px"><td>${r.lp}</td><td>${esc(r.nazwa)}</td><td>${esc(r.q)}</td><td>${esc(fm(r.sz))}</td><td>${esc(fm(r.wys))}</td><td>${r.cena==null?'<span class="nz">brak ceny</span>':fmt(r.cena)}</td></tr>`).join('');
  const sm=(sumRows||[]).map(x=>`<tr class="srow"><td>${x[0]}</td><td></td><td></td><td></td><td></td><td class="rv">${x[1]}</td></tr>`).join('');
@@ -501,7 +515,7 @@ function printOffer(quick){
   const rab=Math.min(100,Math.max(0,num(v.rabat)));const T=totalsOf(L,v.rabat);
   const sumRows=[['Suma',fmt(T.sum)]];if(rab){sumRows.push(['Rabat '+rab+'%','− '+fmt(T.rab)]);sumRows.push(['Razem po rabacie',fmt(T.after)])}
   const chunks=[];let cur=[],h=0;
-  L.forEach((l,i)=>{const e=rowH(l);if(cur.length&&h+e>CAP-SUMH*sumRows.length){chunks.push(cur);cur=[];h=0}cur.push({lp:i+1,nazwa:l.nazwa,tw:e>28,h:e,q:PL(l.qty)+(l.unit==='szt.'||l.unit==='kpl.'?'':' '+l.unit),sz:l.sz||'',wys:l.wys||'',cena:l.cena>0?r2(l.qty*l.cena):null});h+=e});
+  L.forEach((l,i)=>{const e=rowH(l);if(cur.length&&h+e>CAP-SUMH*sumRows.length){chunks.push(cur);cur=[];h=0}cur.push({lp:i+1,nazwa:pdfNm(l),tw:e>28,h:e,q:PL(l.qty)+(l.unit==='szt.'||l.unit==='kpl.'?'':' '+l.unit),sz:l.sz||'',wys:l.wys||'',cena:l.cena>0?r2(l.qty*l.cena):null});h+=e});
   if(cur.length)chunks.push(cur);if(!chunks.length)chunks.push([]);
   const lastH=(chunks[chunks.length-1]).reduce((a,r)=>a+r.h,0)+SUMH*sumRows.length;
   if(lastH>CAP)chunks.push([]);
@@ -652,7 +666,7 @@ function sysFields(p,kind,sysList){
 }
 function readO(p,kind){
  const sys=gv(p+'sys')||mem[p+'sys'];
- return {sys,kind,mat:gv(p+'mat')||'stal',prof:gv(p+'prof')||(sys==='grzebien'?GRZ.prof[0]:PAL.prof[0]),w:gv(p+'w')||4,h:gv(p+'h')||1.5,orient:gv(p+'or')||'poz',kat:gv(p+'kat')===true,przes:gv(p+'pr')===true};
+ return {sys,kind,mat:gv(p+'mat')||'stal',prof:gv(p+'prof')||(sys==='grzebien'?GRZ.prof[0]:PAL.prof[0]),w:gv(p+'w')||4,h:gv(p+'h')||(kind==='prz'?1.5:''),orient:gv(p+'or')||'poz',kat:gv(p+'kat')===true,przes:gv(p+'pr')===true};
 }
 function redo(){render()}
 
@@ -667,7 +681,8 @@ function panelKind(kind){
   h+=`<div class="f"><label>Szerokość bramy</label><select id="${p}w" onchange="sv('${p}w');redo()">${opt(ws.map(w=>[w,w+' m']),mk(p+'w',ws[0]))}</select></div>`;
  }
  if(kind==='prz'&&(f.sys==='grzebien'||f.sys==='palisada'||f.sys==='zaluzja'))
-  h+=`<div class="f"><label>Wysokość (m)</label><input type="number" id="${p}h" step="0.1" min="0.5" value="${mk(p+'h',1.5)}" oninput="sv('${p}h');upd()"></div>`;
+  h+=`<div class="f"><label>Wysokość (m lub cm, np. 1,82 albo 182)</label><input type="number" id="${p}h" step="any" min="0.3" value="${mk(p+'h',1.5)}" oninput="sv('${p}h');upd()"></div>`;
+ if(kind!=='prz')h+=`<div class="f"><label>Wysokość (m lub cm, opcja)</label><input type="number" id="${p}h" step="any" min="0.3" placeholder="np. 182" value="${mk(p+'h','')}" oninput="sv('${p}h');upd()"></div>`;
  h+=`<div class="f"><label>${kind==='prz'?'Długość (mb)':'Ilość (szt.)'}</label><input type="number" id="${p}q" step="any" min="0" value="${mk(p+'q',kind==='prz'?10:1)}" oninput="sv('${p}q');upd()"></div>
  <div class="f"><label>Cena ręczna (opcja)</label><input type="number" id="${p}man" step="any" placeholder="nadpisuje cennik" value="${mk(p+'man','')}" oninput="sv('${p}man');upd()"></div></div>`;
  if(f.sys==='grzebien')h+=`<label class="chk"><input type="checkbox" id="${p}kat" ${mk(p+'kat',false)?'checked':''} onchange="sv('${p}kat');upd()">Profile pod kątem (+20%)</label>
