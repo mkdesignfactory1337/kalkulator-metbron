@@ -82,6 +82,7 @@ table.cart select.ms{font-size:15px;padding:4px;width:auto}
 .list{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:4px}
 .item{display:flex;gap:8px;align-items:center;padding:7px 8px;border-bottom:1px solid #eee}
 .item:nth-child(odd){background:#faf6f0}
+.enmi{width:100%;min-width:260px;font:inherit;font-size:15px;padding:4px 6px;border:2px solid var(--red);background:#fff;resize:vertical;outline:none}
 .enm{cursor:text}.enm.ed{outline:2px solid var(--red);background:#fff;padding:1px 3px}
 .item .nm{flex:1}.item .nm small{color:var(--mut);display:block}
 .item .pr{font-weight:700;white-space:nowrap}
@@ -380,9 +381,18 @@ function addFromLookup(o,qty,manual,grupa){
  return true;
 }
 function delLine(id){S.lines=S.lines.filter(l=>l.id!==id);save();renderCart()}
-function editNm(el,id){el.contentEditable='true';el.classList.add('ed');el.focus();document.getSelection().selectAllChildren(el);
- const done=ok=>{el.onblur=el.onkeydown=null;el.contentEditable='false';el.classList.remove('ed');const l=S.lines.find(x=>x.id===id);const t=el.textContent.replace(/\s+/g,' ').trim();if(ok&&l&&t){l.nazwa=t;l.nmEdit=true;save()}renderCart(true)};
- el.onblur=()=>done(true);el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();done(true)}else if(e.key==='Escape'){e.preventDefault();done(false)}}}
+let EDITING=null;
+function editNm(el,id){
+ if(EDITING)return;const l0=S.lines.find(x=>x.id===id);if(!l0)return;
+ const ta=document.createElement('textarea');ta.className='enmi';ta.value=l0.nazwa;ta.rows=Math.max(2,Math.ceil(l0.nazwa.length/34));
+ el.replaceWith(ta);EDITING=ta;ta.focus();ta.select();
+ let fin=false;
+ const done=ok=>{if(fin)return;fin=true;const t=ta.value.replace(/\s+/g,' ').trim();EDITING=null;
+  if(ok&&t&&t!==l0.nazwa){l0.nazwa=t;l0.nmEdit=true;save()}renderCart()};
+ ta.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();done(true)}else if(e.key==='Escape'){e.preventDefault();done(false)}};
+ ta.onblur=()=>{if(document.hasFocus())done(true)};
+ ta.onfocus=null;
+}
 function reLine(l){const r=lookup(l.src);
  if(!l.man){l.cena=r.price>0?r.price:0;l.flag=r.flag.slice();if(!(r.price>0))l.flag.unshift('BRAK CENY w cenniku — wpisz ręcznie')}
  if(!l.nmEdit){let nm=r.nm;if(r.unit==='m²'&&l.mb>0){l.qty=r2(l.mb*r.mulH);nm+=' ('+PL(l.mb)+' mb × '+PL(r.mulH)+' m)'}l.nazwa=nm}
@@ -402,6 +412,8 @@ function totalsOf(lines,rabat){
  return {sum,rab,after,netto,vat,brutto};
 }
 function renderCart(keepFocus){
+ if(EDITING&&document.body.contains(EDITING)&&!window.__forceCart){return}
+
  const g={};S.lines.forEach(l=>(g[l.grupa]=g[l.grupa]||[]).push(l));
  const T=totals();
  let h=`<h2>Wycena <span class="pill">${S.lines.length}</span></h2>
