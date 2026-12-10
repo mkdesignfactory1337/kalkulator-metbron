@@ -381,17 +381,18 @@ function addFromLookup(o,qty,manual,grupa){
  return true;
 }
 function delLine(id){S.lines=S.lines.filter(l=>l.id!==id);save();renderCart()}
-let EDITING=null;
+let EDITING=null;document.addEventListener('mousedown',()=>{window.__lastPtr=Date.now()},true);
 function editNm(el,id){
- if(EDITING)return;const l0=S.lines.find(x=>x.id===id);if(!l0)return;
+ if(EDITING&&document.body.contains(EDITING))return;EDITING=null;const l0=S.lines.find(x=>x.id===id);if(!l0)return;
  const ta=document.createElement('textarea');ta.className='enmi';ta.value=l0.nazwa;ta.rows=Math.max(2,Math.ceil(l0.nazwa.length/34));
- el.replaceWith(ta);EDITING=ta;ta.focus();ta.select();
+ el.replaceWith(ta);EDITING=ta;ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
  let fin=false;
  const done=ok=>{if(fin)return;fin=true;const t=ta.value.replace(/\s+/g,' ').trim();EDITING=null;
-  if(ok&&t&&t!==l0.nazwa){l0.nazwa=t;l0.nmEdit=true;save()}renderCart()};
+  if(ok&&t&&t!==l0.nazwa){l0.nazwa=t;l0.nmEdit=true;save()}
+  if(ta.isConnected){const sp=document.createElement('span');sp.className='enm';sp.title='Dwuklik = edytuj opis pozycji (trafia do oferty PDF)';sp.textContent=l0.nazwa;sp.setAttribute('ondblclick','editNm(this,'+id+')');ta.replaceWith(sp)}};
  ta.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();done(true)}else if(e.key==='Escape'){e.preventDefault();done(false)}};
  ta.onblur=()=>{if(document.hasFocus())done(true)};
- ta.onfocus=null;
+ window.addEventListener('focus',()=>{if(EDITING&&EDITING.isConnected)EDITING.focus()});
 }
 function reLine(l){const r=lookup(l.src);
  if(!l.man){l.cena=r.price>0?r.price:0;l.flag=r.flag.slice();if(!(r.price>0))l.flag.unshift('BRAK CENY w cenniku — wpisz ręcznie')}
@@ -465,7 +466,7 @@ const z0=zeros();
  h='<div class="cartlist">'+h.replace('<div class="sumwrap">','</div><div class="sumwrap">');
  $('#cartcard').innerHTML=h;
  $('#bar').innerHTML=`<span>Wycena (${S.lines.length} poz.)</span><span>${fmt(T.brutto)} ▼</span>`;
-if(af&&keepFocus){const e=document.querySelector('[data-k="'+af+'"]');if(e)e.focus()}
+if(af&&keepFocus&&Date.now()-(window.__lastPtr||0)>500){const e=document.querySelector('[data-k="'+af+'"]');if(e)e.focus()}
  $('#kl').onchange=e=>{S.klient=e.target.value;save()};
  $('#tl').onchange=e=>{S.tel=e.target.value;save()};
  $('#mi').onchange=e=>{S.miasto=e.target.value;save()};
