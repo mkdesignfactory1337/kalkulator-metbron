@@ -403,6 +403,7 @@ function renderCart(keepFocus){
  <div class="verbar">${S.vers.map((v,i)=>`<button class="vtab${i===S.ver?' on':''}" onclick="setVer(${i})" ondblclick="renVer(${i})" title="Dwuklik = zmień nazwę wersji (nazwa trafia do oferty PDF)">${esc(v.n)}</button>`).join('')}
   <button class="vtab add" onclick="addVer(false)" title="Pusta nowa wersja">+ wersja</button>
   <button class="vtab add" onclick="addVer(true)" title="Kopia bieżącej wersji">⧉ kopia</button>
+  <button class="vtab add" onclick="addVerSwap()" title="Kopia ze zmianą materiału: stal OC ↔ aluminium (ceny z cennika)">⧉ kopia OC/alu</button>
   <button class="vtab add" onclick="renVer()" title="Zmień nazwę">✎</button>
   ${S.vers.length>1?'<button class="vtab add" onclick="delVer()" title="Usuń wersję">🗑</button>':''}</div>`;
  if(!S.lines.length)h+=`<div class="empty">Pusto. Dodaj pozycje z zakładek powyżej.</div>`;
@@ -534,6 +535,21 @@ function syncVer(){const v=S.vers[S.ver];v.lines=S.lines;v.rabat=S.rabat}
 function setVer(i){syncVer();S.ver=i;const v=S.vers[i];S.lines=v.lines||[];S.rabat=v.rabat||0;save();renderCart()}
 function addVer(copy){syncVer();const nm='Wersja '+(S.vers.length+1);
  S.vers.push({n:nm,lines:copy?JSON.parse(JSON.stringify(S.lines)).map(l=>(l.id=S.nid++,l)):[],rabat:copy?S.rabat:0});setVer(S.vers.length-1)}
+function addVerSwap(){syncVer();const src=S.lines;if(!src.length){alert('Wersja jest pusta — nie ma czego kopiować');return}
+ const SW=['grzebien','palisada','zaluzja','blacha','d3'];let zm=0,bez=0,brak=0;
+ const kierunek=src.some(l=>l.src&&SW.includes(l.src.sys)&&l.src.mat!=='alu')?'alu':'stal';
+ const L=JSON.parse(JSON.stringify(src)).map(l=>{l.id=S.nid++;
+  if(l.src&&SW.includes(l.src.sys)){const nm=kierunek;const o=Object.assign({},l.src,{mat:nm});const r=lookup(o);
+   const re=/(stal OC|stal ocynk\.?|ocynk|aluminium|alu)(?![a-ząćęłńóśźż])/i;
+   if(re.test(l.nazwa))l.nazwa=l.nazwa.replace(re,nm==='alu'?'alu':'stal OC');
+   l.src=o;
+   if(!l.man){if(r.price>0){l.cena=r.price;l.flag=r.flag.slice()}else{l.cena=0;l.flag=['BRAK CENY w cenniku — wpisz ręcznie'].concat(r.flag);brak++}}
+   zm++}else bez++;return l});
+ if(!zm){alert('Żadna pozycja nie ma rodzaju materiału (stal/alu) do zamiany — kopiuję bez zmian. Dodaj pozycje z zakładek Przęsła/Furtki/Bramy.')}
+ let n=S.vers[S.ver].n;const re2=/stal OC|stalowe|stal|alu(minium)?/i;
+ n=re2.test(n)?n.replace(re2,m=>/stal/i.test(m)?(/stalowe/i.test(m)?'ALUMINIUM':'Alu'):(/^ALU/.test(m)?'STALOWE':'Stal OC')):(n+' — '+(kierunek==='alu'?'alu':'stal OC'));
+ S.vers.push({n:n,lines:L,rabat:S.rabat});setVer(S.vers.length-1);
+ msg('Skopiowano jako '+(kierunek==='alu'?'ALUMINIUM':'STAL OC')+': zmieniono '+zm+' poz., bez zmian '+bez+(brak?' · '+brak+' bez ceny w cenniku!':''))}
 function renVer(i){if(typeof i==='number'&&i!==S.ver)setVer(i);const n=prompt('Nazwa wersji (to samo zobaczysz w ofercie PDF, np. „ALUMINIUM 60x40x2mm”, „STALOWE 60x40x2mm”):',S.vers[S.ver].n);if(n&&n.trim()){S.vers[S.ver].n=n.trim();save();renderCart()}}
 function delVer(){if(S.vers.length<2||!confirm('Usunąć wersję „'+S.vers[S.ver].n+'”?'))return;S.vers.splice(S.ver,1);S.ver=Math.max(0,S.ver-1);const v=S.vers[S.ver];S.lines=v.lines||[];S.rabat=v.rabat||0;save();renderCart()}
 /* ===== zapis / odczyt pliku ===== */
