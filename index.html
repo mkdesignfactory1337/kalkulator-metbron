@@ -522,12 +522,13 @@ function printOffer(quick){
  html+=pg(OFR.p7,at(401,792,'<div style="font-size:19px">'+esc(dor.n)+'</div>')+(dor.tel?at(427,824,'<div style="font-size:15px">'+esc(dor.tel)+'</div>'):'')+(dor.mail?at(427,851.5,'<div style="font-size:15px">'+esc(dor.mail)+'</div>'):'')+numTab(5+pages));
  $('#druk').innerHTML=html;
  document.getElementById('pgst').textContent='';
- if(!quick){window.print();return}
+ const wOpen=!quick&&location.protocol==='http:';
+ if(!quick&&!wOpen){window.print();return}
  const nm=S.sciezka?baseOf(S.sciezka).replace(/\.[^.]*$/,''):'Oferta '+(S.klient||'bez nazwy')+' '+new Date().toISOString().slice(0,10);
  if(location.protocol==='https:'){msg('W przeglądarce: w oknie wydruku wybierz „Zapisz jako PDF” (Ctrl+P zapamiętuje folder)');setTimeout(()=>window.print(),300);return}
  msg('Zapisuję PDF…');
- fetch(SRV+'/pdf',{method:'POST',body:JSON.stringify({name:nm,dir:dirOf(S.sciezka)})}).then(r=>r.json()).then(j=>{
-  if(j.ok)msg('PDF zapisany: '+j.path+' ✓');else throw new Error(j.error)
+ fetch(SRV+'/pdf',{method:'POST',body:JSON.stringify({name:nm,dir:dirOf(S.sciezka),open:wOpen?'1':''})}).then(r=>r.json()).then(j=>{
+  if(j.ok)msg('PDF zapisany: '+j.path+' ✓'+(wOpen?' — otwieram':''));else throw new Error(j.error)
  }).catch(e=>{msg('Szybki PDF niedostępny ('+e.message+') — otwieram okno drukowania');window.print()});
 }
 /* ===== wersje wyceny ===== */
