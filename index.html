@@ -108,7 +108,7 @@ table.cart input.q{width:62px}
 #druk .sc{position:absolute;left:0;top:0;width:715px;height:1011px;transform-origin:0 0;transform:scale(calc(793.7 / 715 * 1));}
 #druk .blk{position:absolute;left:0;width:668px}
 #druk .t1{position:absolute;left:54px;top:0;font-size:19.5px;line-height:25px;white-space:nowrap}
-#druk .t2{position:absolute;left:54px;top:25px;font-size:19.5px;line-height:25px;color:#e01e25;white-space:nowrap}
+#druk .t2{position:absolute;left:54px;top:14px;font-size:19.5px;line-height:25px;color:#e01e25;white-space:nowrap}
 #druk .hd{position:absolute;left:0;top:68px;width:668px;height:28px;background:#231f20;color:#fff;font-size:12px;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
 #druk .hd table{position:absolute;left:54px;top:0;width:606px;height:28px;border-collapse:collapse;table-layout:fixed}
 #druk .hd td{text-align:center;padding:0;vertical-align:middle}
@@ -482,7 +482,7 @@ function blokSlot(y,title,sub,rows,sumRows){
  const trs=rows.map(r=>`<tr style="height:${r.h||26}px"><td>${r.lp}</td><td>${esc(r.nazwa)}</td><td>${esc(r.q)}</td><td>${esc(fm(r.sz))}</td><td>${esc(fm(r.wys))}</td><td>${r.cena==null?'<span class="nz">brak ceny</span>':fmt(r.cena)}</td></tr>`).join('');
  const sm=(sumRows||[]).map(x=>`<tr class="srow"><td>${x[0]}</td><td></td><td></td><td></td><td></td><td class="rv">${x[1]}</td></tr>`).join('');
  const cg='<colgroup>'+COLW.map(w=>`<col style="width:${w}px">`).join('')+'</colgroup>';
- return `<div class="blk" style="top:${y}px"><div class="t1">${esc(title)}</div><div class="t2">${esc(sub)}</div>
+ return `<div class="blk" style="top:${y}px"><div class="t2">${esc(sub)}</div>
 
  <div class="hd"><table>${cg}<tr><td>Lp.</td><td>Nazwa elementu</td><td>Ilość</td><td>Szerokość</td><td>Wysokość</td><td>Cena</td></tr></table></div>
  <table class="of">${cg}${trs}${sm}</table>
@@ -522,13 +522,12 @@ function printOffer(quick){
  html+=pg(OFR.p7,at(401,792,'<div style="font-size:19px">'+esc(dor.n)+'</div>')+(dor.tel?at(427,824,'<div style="font-size:15px">'+esc(dor.tel)+'</div>'):'')+(dor.mail?at(427,851.5,'<div style="font-size:15px">'+esc(dor.mail)+'</div>'):'')+numTab(5+pages));
  $('#druk').innerHTML=html;
  document.getElementById('pgst').textContent='';
- const wOpen=!quick&&location.protocol==='http:';
- if(!quick&&!wOpen){window.print();return}
+ if(!quick){window.print();return}
  const nm=S.sciezka?baseOf(S.sciezka).replace(/\.[^.]*$/,''):'Oferta '+(S.klient||'bez nazwy')+' '+new Date().toISOString().slice(0,10);
  if(location.protocol==='https:'){msg('W przeglądarce: w oknie wydruku wybierz „Zapisz jako PDF” (Ctrl+P zapamiętuje folder)');setTimeout(()=>window.print(),300);return}
  msg('Zapisuję PDF…');
- fetch(SRV+'/pdf',{method:'POST',body:JSON.stringify({name:nm,dir:dirOf(S.sciezka),open:wOpen?'1':''})}).then(r=>r.json()).then(j=>{
-  if(j.ok)msg('PDF zapisany: '+j.path+' ✓'+(wOpen?' — otwieram':''));else throw new Error(j.error)
+ fetch(SRV+'/pdf',{method:'POST',body:JSON.stringify({name:nm,dir:dirOf(S.sciezka),open:''})}).then(r=>r.json()).then(j=>{
+  if(j.ok)msg('PDF zapisany: '+j.path+' ✓'+(wOpen?'':''));else throw new Error(j.error)
  }).catch(e=>{msg('Szybki PDF niedostępny ('+e.message+') — otwieram okno drukowania');window.print()});
 }
 /* ===== wersje wyceny ===== */
