@@ -315,6 +315,7 @@ const KAT=[
  ['Ławy fundamentowe','Ława pod bramę przesuwną z betonem',2500,'szt.',21],
  ['Ławy fundamentowe','Ława z betonem — furtka / zabudowy / słupek multimedialny',450,'szt.',21],
  ['Ławy fundamentowe','Ława pod portal',1800,'szt.',21],
+ ['Pozycje spoza cennika','Pozycja spoza cennika',0,'szt.',0],
  ['Transport','Transport',2500,'auto',0]
 ];
 const LKI_H=[1.2,1.4,1.6,1.8,2,2.2];
@@ -432,6 +433,7 @@ function migTr(l){if(/^Wideodomofon \(cena do/.test(l.nazwa||'')&&!l.nmEdit)l.na
 function migUnits(){(S.vers||[]).forEach(v=>(v.lines||[]).forEach(migTr));(S.lines||[]).forEach(migTr);(S.vers||[]).forEach(v=>(v.lines||[]).forEach(l=>{l.wys=cm2m(l.wys);l.sz=cm2m(l.sz);l.nazwa=cm2m(l.nazwa)}));(S.lines||[]).forEach(l=>{l.wys=cm2m(l.wys);l.sz=cm2m(l.sz);l.nazwa=cm2m(l.nazwa)})}
 function setWys(id,v){const l=S.lines.find(x=>x.id===id);if(!l)return;l.wys=normM(v);
  if(l.src){const n=num(String(v).replace(',','.'));l.src.h=n>0?n:'';reLine(l)}save();renderCart(true)}
+function setLine2(id,k,v){const l=S.lines.find(x=>x.id===id);if(!l)return;l[k]=String(v).trim();save()}
 function setSzer(id,v){const l=S.lines.find(x=>x.id===id);if(!l)return;
  if(l.src&&(l.src.kind==='dwu'||l.src.kind==='prs')&&WIDTHS[l.src.kind]&&WIDTHS[l.src.kind][l.src.sys]){{const nm=normM(v);l.src.w=num(nm.replace(',','.'));reLine(l);l.sz=nm}}
  else{l.sz=normM(v)}
@@ -472,9 +474,9 @@ function renderCart(keepFocus){
    h+=`<tr class="gh"><td colspan="8">${esc(k)}</td></tr>`;
    g[k].forEach(l=>{
     h+=`<tr><td><span class="enm" title="Dwuklik = edytuj opis pozycji (trafia do oferty PDF)" ondblclick="editNm(this,${l.id})">${nmHtml(l.nazwa)}</span>${l.flag.map(f=>`<div class="flag">⚠ ${esc(f)}</div>`).join('')}</td>
-    <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'im',this.value)">${[['popiel','jasny popiel'],['antracyt','antracyt'],['melanz','melanż'],['corten','corten']].map(x=>`<option value="${x[0]}"${l.lki.im===x[0]?' selected':''}>${x[1]}</option>`).join('')}</select>`:''}${l.lki?'':(l.src&&MATS_SYS.includes(l.src.sys))?`<select class="ms" onchange="setMat(${l.id},this.value)"><option value="stal"${l.src.mat!=='alu'?' selected':''}>OC</option><option value="alu"${l.src.mat==='alu'?' selected':''}>Alu</option></select>`:(isTr(l)?'':'<span class="note">—</span>')}</td>
-    <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'h',num(this.value))">${LKI_H.map(x=>`<option value="${x}"${num(l.lki.h)===x?' selected':''}>${PL(x)} m</option>`).join('')}</select>`:(l.src?`<input class="wy" type="text" value="${esc(l.wys||'')}" placeholder="—" onchange="setWys(${l.id},this.value)">`:(isTr(l)?'':'<span class="note">—</span>'))}</td>
-    <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'w',num(this.value))">${[0.5,1,1.5].map(x=>`<option value="${x}"${num(l.lki.w)===x?' selected':''}>${PL(x)} m</option>`).join('')}</select>`:((l.src&&(l.src.kind==='dwu'||l.src.kind==='prs')&&(WIDTHS[l.src.kind]||{})[l.src.sys])?`<select class="ms" onchange="setSzer(${l.id},this.value)">${WIDTHS[l.src.kind][l.src.sys].map(x=>`<option value="${x}"${num(l.src.w)===num(x)?' selected':''}>${PL(num(x))} m</option>`).join('')}</select>`:((l.src&&l.src.kind==='fur')?`<input class="wy" type="text" value="${esc(l.sz||'')}" placeholder="—" onchange="setSzer(${l.id},this.value)">`:(isTr(l)?'':'<span class="note">—</span>')))}</td>
+    <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'im',this.value)">${[['popiel','jasny popiel'],['antracyt','antracyt'],['melanz','melanż'],['corten','corten']].map(x=>`<option value="${x[0]}"${l.lki.im===x[0]?' selected':''}>${x[1]}</option>`).join('')}</select>`:''}${l.lki?'':(l.src&&MATS_SYS.includes(l.src.sys))?`<select class="ms" onchange="setMat(${l.id},this.value)"><option value="stal"${l.src.mat!=='alu'?' selected':''}>OC</option><option value="alu"${l.src.mat==='alu'?' selected':''}>Alu</option></select>`:(l.custom?`<input class="wy" type="text" value="${esc(l.mat||'')}" placeholder="—" onchange="setLine2(${l.id},'mat',this.value)">`:(isTr(l)?'':'<span class="note">—</span>'))}</td>
+    <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'h',num(this.value))">${LKI_H.map(x=>`<option value="${x}"${num(l.lki.h)===x?' selected':''}>${PL(x)} m</option>`).join('')}</select>`:(l.src?`<input class="wy" type="text" value="${esc(l.wys||'')}" placeholder="—" onchange="setWys(${l.id},this.value)">`:(l.custom?`<input class="wy" type="text" value="${esc(l.wys||'')}" placeholder="—" onchange="setWys(${l.id},this.value)">`:(isTr(l)?'':'<span class="note">—</span>')))}</td>
+    <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'w',num(this.value))">${[0.5,1,1.5].map(x=>`<option value="${x}"${num(l.lki.w)===x?' selected':''}>${PL(x)} m</option>`).join('')}</select>`:((l.src&&(l.src.kind==='dwu'||l.src.kind==='prs')&&(WIDTHS[l.src.kind]||{})[l.src.sys])?`<select class="ms" onchange="setSzer(${l.id},this.value)">${WIDTHS[l.src.kind][l.src.sys].map(x=>`<option value="${x}"${num(l.src.w)===num(x)?' selected':''}>${PL(num(x))} m</option>`).join('')}</select>`:((l.src&&l.src.kind==='fur'||l.custom)?`<input class="wy" type="text" value="${esc(l.sz||'')}" placeholder="—" onchange="setSzer(${l.id},this.value)">`:(isTr(l)?'':'<span class="note">—</span>')))}</td>
     <td class="qc">${isTr(l)?'':`<input class="q" data-k="q${l.id}" type="text" inputmode="decimal" value="${l.qty}" onchange="setLine(${l.id},'qty',this.value)"> <span class="note u">${esc(l.unit)}</span>`}</td>
     <td><input data-k="c${l.id}" type="text" inputmode="decimal" value="${l.cena}" onchange="setLine(${l.id},'cena',this.value)"></td>
     <td style="text-align:right;white-space:nowrap"><b>${fmt(l.qty*l.cena)}</b></td>
@@ -927,7 +929,7 @@ function panelKat(){
  $('#panel').innerHTML=h;
  const inp=$('#kq');inp.oninput=e=>{mem.katq=e.target.value;const pos=e.target.selectionStart;panelKat();const n=$('#kq');n.focus();n.setSelectionRange(pos,pos)};
 }
-function addKat(i){const k=KAT[i];const q=num($('#kqty'+i).value)||1;if(!(q>0)){alert('Podaj ilość większą od zera');return}addLine({grupa:k[0],nazwa:k[1],qty:q,unit:k[3],cena:k[2],flag:k[5]?[k[5]]:[],page:k[4]})}
+function addKat(i){const k=KAT[i];const q=num($('#kqty'+i).value)||1;if(!(q>0)){alert('Podaj ilość większą od zera');return}const cu=k[0]==='Pozycje spoza cennika';addLine({custom:cu||undefined,mat:cu?'':undefined,sz:cu?'':undefined,wys:cu?'':undefined,grupa:k[0],nazwa:k[1],qty:q,unit:k[3],cena:k[2],flag:k[5]?[k[5]]:[],page:k[4]})}
 
 function skala(){const r=document.documentElement.style;
  r.setProperty('--z',1);
