@@ -433,6 +433,7 @@ function migTr(l){if(/^Wideodomofon \(cena do/.test(l.nazwa||'')&&!l.nmEdit)l.na
 function migUnits(){(S.vers||[]).forEach(v=>(v.lines||[]).forEach(migTr));(S.lines||[]).forEach(migTr);(S.vers||[]).forEach(v=>(v.lines||[]).forEach(l=>{l.wys=cm2m(l.wys);l.sz=cm2m(l.sz);l.nazwa=cm2m(l.nazwa)}));(S.lines||[]).forEach(l=>{l.wys=cm2m(l.wys);l.sz=cm2m(l.sz);l.nazwa=cm2m(l.nazwa)})}
 function setWys(id,v){const l=S.lines.find(x=>x.id===id);if(!l)return;l.wys=normM(v);
  if(l.src){const n=num(String(v).replace(',','.'));l.src.h=n>0?n:'';reLine(l)}save();renderCart(true)}
+function renGrp(old){askBox('Nazwa grupy w wycenie.','Zapisz nazwę',n=>{n=(n||'').trim();if(!n)return;S.lines.forEach(l=>{if(l.custom&&l.grupa===old)l.grupa=n});save();renderCart()},{title:'Zmień nazwę',input:old,ph:'np. Elementy dodatkowe'})}
 function setLine2(id,k,v){const l=S.lines.find(x=>x.id===id);if(!l)return;l[k]=String(v).trim();save()}
 function setSzer(id,v){const l=S.lines.find(x=>x.id===id);if(!l)return;
  if(l.src&&(l.src.kind==='dwu'||l.src.kind==='prs')&&WIDTHS[l.src.kind]&&WIDTHS[l.src.kind][l.src.sys]){{const nm=normM(v);l.src.w=num(nm.replace(',','.'));reLine(l);l.sz=nm}}
@@ -471,7 +472,7 @@ function renderCart(keepFocus){
  else{
   h+=`<div style="overflow:auto"><table class="cart"><tr><th>Pozycja</th><th>Materiał</th><th>Wys.</th><th>Szer.</th><th>Ilość</th><th>Cena j.</th><th>Wartość</th><th></th></tr>`;
   Object.keys(g).forEach(k=>{
-   h+=`<tr class="gh"><td colspan="8">${esc(k)}</td></tr>`;
+   h+=`<tr class="gh"><td colspan="8"${g[k].every(l=>l.custom)?` ondblclick="renGrp(${JSON.stringify(k).replace(/"/g,'&quot;')})" title="Dwuklik = zmień nazwę tej grupy" style="cursor:text"`:''}>${esc(k)}${g[k].every(l=>l.custom)?' <span class="note">✎</span>':''}</td></tr>`;
    g[k].forEach(l=>{
     h+=`<tr><td><span class="enm" title="Dwuklik = edytuj opis pozycji (trafia do oferty PDF)" ondblclick="editNm(this,${l.id})">${nmHtml(l.nazwa)}</span>${l.flag.map(f=>`<div class="flag">⚠ ${esc(f)}</div>`).join('')}</td>
     <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'im',this.value)">${[['popiel','jasny popiel'],['antracyt','antracyt'],['melanz','melanż'],['corten','corten']].map(x=>`<option value="${x[0]}"${l.lki.im===x[0]?' selected':''}>${x[1]}</option>`).join('')}</select>`:''}${l.lki?'':(l.src&&MATS_SYS.includes(l.src.sys))?`<select class="ms" onchange="setMat(${l.id},this.value)"><option value="stal"${l.src.mat!=='alu'?' selected':''}>OC</option><option value="alu"${l.src.mat==='alu'?' selected':''}>Alu</option></select>`:(l.custom?`<input class="wy" type="text" value="${esc(l.mat||'')}" placeholder="—" onchange="setLine2(${l.id},'mat',this.value)">`:(isTr(l)?'':'<span class="note">—</span>'))}</td>
