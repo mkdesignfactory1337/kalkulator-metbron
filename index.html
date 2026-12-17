@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kalkulator Metbron — cennik detal 4.12.2026</title>
-<style id="pgst"></style>
+<style id="pgst">.note.pm{display:block;font-size:12px;margin-top:2px}
+</style>
 <style>
 :root{--red:#e01e25;--red2:#b5151b;--blk:#0a0908;--ink:#1c1a18;--cream:#f8f0e6;--card:#fff;--line:#e3d6c6;--mut:#6d655b;--ok:#1f7a3d;--warn:#b26a00}
 *{box-sizing:border-box}
@@ -256,7 +257,7 @@ const BLA={prz:[1800,2500],fur:[3000,4000],dwu:{4:[10000,12000],5:[12500,15000],
 const D3={fur:[800,950],prs:{4:[3800,5000],5:[4000,5400],6:[4600,6700]},dwu:{4:[1800,1950],5:[1950,2100],6:[2400,2700]}};
 
 const SYS={grzebien:'Grzebień',palisada:'Palisada',zaluzja:'Żaluzja',blacha:'Blacha pełna',d3:'3D (panelowe)'};
-const APP_VER='2026-12-17.3';
+const APP_VER='2026-12-17.4';
 const WIDTHS={ // dostępne szerokości bram
  dwu:{grzebien:[4,5],palisada:[4,5],zaluzja:[4,5],blacha:[4,5,6],d3:[4,5,6]},
  prs:{grzebien:[4,5],palisada:[4,5],zaluzja:[4,5,6],blacha:[4,5,6],d3:[4,5,6]}
@@ -422,9 +423,12 @@ function lookup0(o){
 
 /* ===================== KOSZYK ===================== */
 function addLine(l){l.id=S.nid++;l.flag=(l.flag||[]).filter(Boolean);S.lines.push(l);save();renderCart();return l}
-function addFromLookup(o,qty,manual,grupa){
+function addFromLookup(o,qty,manual,grupa,pn,dl){
  const r=lookup(o);const price=(manual>0)?manual:r.price;
  if(price==null)return false;
+ if(pn>0&&dl>0){const mb=r2(pn*dl);
+  addLine({pn,dl,mb,grupa:grupa||KINDS[o.kind],nazwa:r.nm,qty:r.unit==='m²'?r2(mb*r.mulH):mb,unit:r.unit,cena:price,flag:r.flag.concat(manual>0?['Cena wpisana ręcznie']:[]),page:r.page,sz:PL(dl)+' m',wys:r.hgt,src:Object.assign({},o),man:manual>0});
+  return true}
  let q=qty,nm=r.nm;
  if(r.unit==='m²'){q=r2(qty*r.mulH);nm+=' ('+PL(qty)+' mb × '+PL(r.mulH)+' m)'}
  addLine({mb:(r.unit==='m²')?qty:undefined,grupa:grupa||KINDS[o.kind]+(o.kind==='prz'?'':(o.kind==='fur'?'':'')),nazwa:nm,qty:q,unit:r.unit,cena:price,flag:r.flag.concat(manual>0?['Cena wpisana ręcznie']:[]),page:r.page,sz:r.wid,wys:r.hgt,src:Object.assign({},o),man:manual>0});
@@ -448,7 +452,8 @@ function editNm(el,id){
 }
 function reLine(l){const r=lookup(l.src);
  if(!l.man){l.cena=r.price>0?r.price:0;l.flag=r.flag.slice();if(!(r.price>0))l.flag.unshift('BRAK CENY w cenniku — wpisz ręcznie')}
- if(!l.nmEdit){let nm=r.nm;if(r.unit==='m²'&&l.mb>0){l.qty=r2(l.mb*r.mulH);nm+=' ('+PL(l.mb)+' mb × '+PL(r.mulH)+' m)'}l.nazwa=nm}
+ if(l.pn>0&&l.dl>0){l.mb=r2(l.pn*l.dl);l.qty=r.unit==='m²'?r2(l.mb*r.mulH):l.mb;l.unit=r.unit;if(!l.nmEdit)l.nazwa=r.nm}
+ else if(!l.nmEdit){let nm=r.nm;if(r.unit==='m²'&&l.mb>0){l.qty=r2(l.mb*r.mulH);nm+=' ('+PL(l.mb)+' mb × '+PL(r.mulH)+' m)'}l.nazwa=nm}
  else if(l.src.mat){l.nazwa=l.nazwa.replace(/(stal OC|alu(minium)?)(?![a-ząćęłńóśźż])/i,l.src.mat==='alu'?'alu':'stal OC')}}
 function setMat(id,v){const l=S.lines.find(x=>x.id===id);if(!l||!l.src)return;l.src.mat=v;reLine(l);save();renderCart(true)}
 function cm2m(t){return String(t==null?'':t).replace(/(\d+(?:[.,]\d+)?)\s*cm\b/gi,(m,n)=>PL(parseFloat(n.replace(',','.'))/100)+' m')}
@@ -490,10 +495,13 @@ async function aktualizuj(){
 }
 function setLine2(id,k,v){const l=S.lines.find(x=>x.id===id);if(!l)return;l[k]=String(v).trim();save()}
 function setSzer(id,v){const l=S.lines.find(x=>x.id===id);if(!l)return;
+ if(l.pn>0&&l.src){const nm=normM(v);const d=num(nm.replace(',','.'));if(!(d>0)){alert('Podaj długość przęsła większą od zera');renderCart(true);return}l.dl=d;l.sz=PL(d)+' m';reLine(l);save();renderCart(true);return}
  if(l.src&&(l.src.kind==='dwu'||l.src.kind==='prs')&&WIDTHS[l.src.kind]&&WIDTHS[l.src.kind][l.src.sys]){{const nm=normM(v);l.src.w=num(nm.replace(',','.'));reLine(l);l.sz=nm}}
  else{l.sz=normM(v)}
  save();renderCart(true)}
-function setLine(id,k,v){const l=S.lines.find(x=>x.id===id);if(!l)return;l[k]=num(v);if(k==='cena')l.man=true;save();renderCart(true)}
+function setLine(id,k,v){const l=S.lines.find(x=>x.id===id);if(!l)return;
+ if(k==='qty'&&l.pn>0&&l.src){const n=num(v);if(!(n>0)){alert('Podaj ilość większą od zera');renderCart(true);return}l.pn=n;reLine(l);save();renderCart(true);return}
+ l[k]=num(v);if(k==='cena')l.man=true;save();renderCart(true)}
 function totals(){return totalsOf(S.lines,S.rabat)}
 function totalsOf(lines,rabat){
  const sum=r2(lines.reduce((a,l)=>a+l.qty*l.cena,0));
@@ -532,9 +540,9 @@ function renderCart(keepFocus){
     h+=`<tr><td><span class="enm" title="Dwuklik = edytuj opis pozycji (trafia do oferty PDF)" ondblclick="editNm(this,${l.id})">${nmHtml(l.nazwa)}</span>${l.flag.map(f=>`<div class="flag">⚠ ${esc(f)}</div>`).join('')}</td>
     <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'im',this.value)">${[['popiel','jasny popiel'],['antracyt','antracyt'],['melanz','melanż'],['corten','corten']].map(x=>`<option value="${x[0]}"${l.lki.im===x[0]?' selected':''}>${x[1]}</option>`).join('')}</select>`:''}${l.lki?'':(l.src&&MATS_SYS.includes(l.src.sys))?`<select class="ms" onchange="setMat(${l.id},this.value)"><option value="stal"${l.src.mat!=='alu'?' selected':''}>OC</option><option value="alu"${l.src.mat==='alu'?' selected':''}>Alu</option></select>`:(l.custom?`<input class="wy" type="text" value="${esc(l.mat||'')}" placeholder="—" onchange="setLine2(${l.id},'mat',this.value)">`:(isTr(l)?'':'<span class="note">—</span>'))}</td>
     <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'h',num(this.value))">${LKI_H.map(x=>`<option value="${x}"${num(l.lki.h)===x?' selected':''}>${PL(x)} m</option>`).join('')}</select>`:(l.src?`<input class="wy" type="text" value="${esc(l.wys||'')}" placeholder="—" onchange="setWys(${l.id},this.value)">`:(l.custom?`<input class="wy" type="text" value="${esc(l.wys||'')}" placeholder="—" onchange="setWys(${l.id},this.value)">`:(isTr(l)?'':'<span class="note">—</span>')))}</td>
-    <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'w',num(this.value))">${[0.5,1,1.5].map(x=>`<option value="${x}"${num(l.lki.w)===x?' selected':''}>${PL(x)} m</option>`).join('')}</select>`:((l.src&&(l.src.kind==='dwu'||l.src.kind==='prs')&&(WIDTHS[l.src.kind]||{})[l.src.sys])?`<select class="ms" onchange="setSzer(${l.id},this.value)">${WIDTHS[l.src.kind][l.src.sys].map(x=>`<option value="${x}"${num(l.src.w)===num(x)?' selected':''}>${PL(num(x))} m</option>`).join('')}</select>`:((l.src&&l.src.kind==='fur'||l.custom)?`<input class="wy" type="text" value="${esc(l.sz||'')}" placeholder="—" onchange="setSzer(${l.id},this.value)">`:(isTr(l)?'':'<span class="note">—</span>')))}</td>
-    <td class="qc">${isTr(l)?'':`<input class="q" data-k="q${l.id}" type="text" inputmode="decimal" value="${l.qty}" onchange="setLine(${l.id},'qty',this.value)"> <span class="note u">${esc(l.unit)}</span>`}</td>
-    <td><input data-k="c${l.id}" type="text" inputmode="decimal" value="${l.cena}" onchange="setLine(${l.id},'cena',this.value)"></td>
+    <td>${l.lki?`<select class="ms" onchange="setLki(${l.id},'w',num(this.value))">${[0.5,1,1.5].map(x=>`<option value="${x}"${num(l.lki.w)===x?' selected':''}>${PL(x)} m</option>`).join('')}</select>`:((l.src&&(l.src.kind==='dwu'||l.src.kind==='prs')&&(WIDTHS[l.src.kind]||{})[l.src.sys])?`<select class="ms" onchange="setSzer(${l.id},this.value)">${WIDTHS[l.src.kind][l.src.sys].map(x=>`<option value="${x}"${num(l.src.w)===num(x)?' selected':''}>${PL(num(x))} m</option>`).join('')}</select>`:((l.src&&l.src.kind==='fur'||l.custom||l.pn>0)?`<input class="wy" type="text" value="${esc(l.sz||'')}" placeholder="—" onchange="setSzer(${l.id},this.value)">`:(isTr(l)?'':'<span class="note">—</span>')))}</td>
+    <td class="qc">${isTr(l)?'':(l.pn>0?`<input class="q" data-k="q${l.id}" type="text" inputmode="decimal" value="${PL(l.pn)}" onchange="setLine(${l.id},'qty',this.value)"> <span class="note u">szt.</span><div class="note pm">= ${PL(l.qty)} ${esc(l.unit)}</div>`:`<input class="q" data-k="q${l.id}" type="text" inputmode="decimal" value="${l.qty}" onchange="setLine(${l.id},'qty',this.value)"> <span class="note u">${esc(l.unit)}</span>`)}</td>
+    <td><input data-k="c${l.id}" type="text" inputmode="decimal" value="${l.cena}" onchange="setLine(${l.id},'cena',this.value)">${l.pn>0?`<div class="note pm">zł / ${esc(l.unit)}</div>`:''}</td>
     <td style="text-align:right;white-space:nowrap"><b>${fmt(l.qty*l.cena)}</b></td>
     <td><button class="x" title="Usuń" onclick="delLine(${l.id})">×</button></td></tr>`})});
   h+=`</table></div>`;
@@ -574,7 +582,7 @@ function txtOffer(){
  const T=totals();let t=`METBRON OGRODZENIA — wycena orientacyjna\n`;
  if(S.klient)t+=`Klient: ${S.klient}${S.miasto?' ('+S.miasto+')':''}${S.tel?', tel. '+S.tel:''}${S.mail?', e-mail: '+S.mail:''}\n`;
  t+=`Data: ${new Date().toLocaleDateString('pl-PL')}\n\n`;
- S.lines.forEach(l=>t+=l.cena>0?`• ${l.nazwa} — ${PL(l.qty)} ${l.unit} × ${fmt(l.cena)} = ${fmt(l.qty*l.cena)}\n`:`• ${l.nazwa} — ${PL(l.qty)} ${l.unit} — DO WYCENY INDYWIDUALNEJ\n`);
+ S.lines.forEach(l=>t+=l.cena>0?`• ${l.nazwa} — ${l.pn>0?PL(l.pn)+' szt. × '+PL(l.dl)+' m'+(l.unit==='m²'?' × '+(l.wys||''):'')+' = ':''}${PL(l.qty)} ${l.unit} × ${fmt(l.cena)} = ${fmt(l.qty*l.cena)}\n`:`• ${l.nazwa} — ${PL(l.qty)} ${l.unit} — DO WYCENY INDYWIDUALNEJ\n`);
  if(T.rab)t+=`\nRabat ${S.rabat}%: −${fmt(T.rab)}`;
  t+=`\nRAZEM BRUTTO: ${fmt(T.brutto)}${zeros().length?' — BEZ pozycji do wyceny indywidualnej':''}\n`;
  t+=`\nWycena orientacyjna wg cennika detalicznego z 4.12.2026.`;
@@ -625,7 +633,7 @@ function printOffer2(quick){
   const rab=Math.min(100,Math.max(0,num(v.rabat)));const T=totalsOf(L,v.rabat);
   const sumRows=[['Suma',fmt(T.sum)]];if(rab){sumRows.push(['Rabat '+rab+'%','− '+fmt(T.rab)]);sumRows.push(['Razem po rabacie',fmt(T.after)])}
   const chunks=[];let cur=[],h=0;
-  L.forEach((l,i)=>{const e=rowH(l);if(cur.length&&h+e>CAP-SUMH*sumRows.length-26){chunks.push(cur);cur=[];h=0}cur.push({lp:i+1,nazwa:pdfNm(l),tw:e>28,h:e,q:PL(l.qty)+(l.unit==='szt.'||l.unit==='kpl.'?'':' '+l.unit),sz:l.sz||'',wys:l.wys||'',cena:l.cena>0?r2(l.qty*l.cena):null});h+=e});
+  L.forEach((l,i)=>{const e=rowH(l);if(cur.length&&h+e>CAP-SUMH*sumRows.length-26){chunks.push(cur);cur=[];h=0}cur.push({lp:i+1,nazwa:pdfNm(l),tw:e>28,h:e,q:l.pn>0?PL(l.pn)+' szt.':PL(l.qty)+(l.unit==='szt.'||l.unit==='kpl.'?'':' '+l.unit),sz:l.sz||'',wys:l.wys||'',cena:l.cena>0?r2(l.qty*l.cena):null});h+=e});
   if(cur.length)chunks.push(cur);if(!chunks.length)chunks.push([]);
   const lastH=(chunks[chunks.length-1]).reduce((a,r)=>a+r.h,0)+SUMH*sumRows.length+26;
   if(lastH>CAP)chunks.push([]);
@@ -810,21 +818,24 @@ function panelKind(kind){
  if(kind==='prz'&&(f.sys==='grzebien'||f.sys==='palisada'||f.sys==='zaluzja'))
   h+=`<div class="f"><label>Wysokość (m) — 182 zamieni się na 1,82</label><input type="text" inputmode="decimal" id="${p}h" value="${esc(String(mk(p+'h',1.5)).replace('.',','))}" oninput="sv('${p}h');upd()" onchange="hNorm('${p}h')" onkeydown="if(event.key==='Enter'){hNorm('${p}h')}"></div>`;
  if(kind!=='prz')h+=`<div class="f"><label>Wysokość (m, opcja) — 182 zamieni się na 1,82</label><input type="text" inputmode="decimal" id="${p}h" placeholder="np. 1,82" value="${esc(String(mk(p+'h','')).replace('.',','))}" oninput="sv('${p}h');upd()" onchange="hNorm('${p}h')" onkeydown="if(event.key==='Enter'){hNorm('${p}h')}"></div>`;
- h+=`<div class="f"><label>${kind==='prz'?'Długość (mb)':'Ilość (szt.)'}</label><input type="text" inputmode="decimal" id="${p}q" value="${mk(p+'q',kind==='prz'?10:1)}" oninput="sv('${p}q');upd()"></div>
+ if(kind==='prz')h+=`<div class="f"><label>Długość przęsła (m) — 250 zamieni się na 2,5</label><input type="text" inputmode="decimal" id="${p}dl" value="${esc(String(mk(p+'dl',2.5)).replace('.',','))}" oninput="sv('${p}dl');upd()" onchange="hNorm('${p}dl')" onkeydown="if(event.key==='Enter'){hNorm('${p}dl')}"></div>
+ <div class="f"><label>Ilość przęseł (szt.)</label><input type="text" inputmode="decimal" id="${p}n" value="${mk(p+'n',1)}" oninput="sv('${p}n');upd()"></div>`;
+ else h+=`<div class="f"><label>Ilość (szt.)</label><input type="text" inputmode="decimal" id="${p}q" value="${mk(p+'q',1)}" oninput="sv('${p}q');upd()"></div>`;
+ h+=`
  <div class="f"><label>Cena ręczna (opcja)</label><input type="text" inputmode="decimal" id="${p}man" placeholder="nadpisuje cennik" value="${mk(p+'man','')}" oninput="sv('${p}man');upd()"></div></div>`;
  if(f.sys==='grzebien')h+=`<label class="chk"><input type="checkbox" id="${p}kat" ${mk(p+'kat',false)?'checked':''} onchange="sv('${p}kat');upd()">Profile pod kątem (+20%)</label>
   <label class="chk"><input type="checkbox" id="${p}pr" ${mk(p+'pr',false)?'checked':''} onchange="sv('${p}pr');upd()">Prześwit 2–4 cm (+15%)</label>`;
  h+=`<div class="prev" id="${p}prev"></div><div class="row addbar"><button class="btn" id="${p}add">+ Dodaj do wyceny</button></div>`;
  $('#panel').innerHTML=h;
  const upd2=()=>{
-  const o=readO(p,kind);o.sys=f.sys;const q=num(gv(p+'q')),man=num(gv(p+'man'));
+  const o=readO(p,kind);o.sys=f.sys;const man=num(gv(p+'man'));const pn=kind==='prz'?num(gv(p+'n')):0,dl=kind==='prz'?num(normM(gv(p+'dl')).replace(',','.')):0;const q=kind==='prz'?r2(pn*dl):num(gv(p+'q'));
   if(!(o.kind==='prs'||o.kind==='dwu'))o.w=4;
   const r=lookup(o);const price=man>0?man:r.price;
   let html='';
   if(price==null)html=`<div class="miss">❌ Brak ceny w cenniku dla tej kombinacji. Wpisz cenę ręcznie albo wybierz inny profil/materiał.</div>`;
   else{const mul=r.unit==='m²'?r.mulH:1;const tot=price*q*mul;
    html=`<table><tr><td>${esc(r.nm)}</td><td class="n">${fmt(price)} / ${r.unit}</td></tr>
-   ${r.unit==='m²'?`<tr><td>Powierzchnia: ${PL(q)} mb × ${PL(r.mulH)} m</td><td class="n">${PL(r2(q*mul))} m²</td></tr>`:''}</table>
+   ${kind==='prz'?`<tr><td>${PL(pn)} szt. × ${PL(dl)} m${r.unit==='m²'?' × '+PL(r.mulH)+' m':''}</td><td class="n">${PL(r2(q*mul))} ${r.unit}</td></tr>`:''}</table>
    ${r.flag.map(x=>`<div class="wf">⚠ ${esc(x)}</div>`).join('')}
    <div class="tot">Razem: <b>${fmt(tot)}</b></div>`}
   $(`#${p}prev`).innerHTML=html;
@@ -832,9 +843,11 @@ function panelKind(kind){
  window.upd=upd2;upd2();
  $(`#${p}add`).onclick=()=>{
   const o=readO(p,kind);o.sys=f.sys;if(!(kind==='prs'||kind==='dwu'))o.w=4;
-  const q=num(gv(p+'q'));if(q<=0){alert('Podaj ilość większą od zera');return}
+  const pn=kind==='prz'?num(gv(p+'n')):0,dl=kind==='prz'?num(normM(gv(p+'dl')).replace(',','.')):0;
+  if(kind==='prz'&&!(dl>0)){alert('Podaj długość przęsła');return}
+  const q=kind==='prz'?pn:num(gv(p+'q'));if(q<=0){alert('Podaj ilość większą od zera');return}
   if(/^\s*-/.test(String(gv(p+'man')||''))){alert('Cena ręczna nie może być ujemna');return}
-  if(!addFromLookup(o,q,num(gv(p+'man'))))alert('Brak ceny — wpisz cenę ręczną');
+  if(!(kind==='prz'?addFromLookup(o,0,num(gv(p+'man')),null,pn,dl):addFromLookup(o,q,num(gv(p+'man')))))alert('Brak ceny — wpisz cenę ręczną');
  };
 }
 
