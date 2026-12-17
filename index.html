@@ -102,6 +102,11 @@ table.cart select.ms{font-size:16px!important;max-width:96px;font-size:15px;padd
 #askbox .abok{background:var(--red,#e01e25);color:#fff}
 #askbox .abno{background:#e7ded2;color:#141414}
 #askbox button:focus{outline:2px solid #fff}
+.abn{width:100%;min-height:280px;resize:vertical;font:inherit;font-size:17px;line-height:1.45;padding:12px 14px;border:0;border-bottom:3px solid #e01e25;background:#f8f0e6;color:#141414;outline:none}
+#updbtn{position:fixed;left:8px;bottom:8px;z-index:50;width:32px;height:32px;border:0;background:#e7ded2;color:#141414;font-size:17px;cursor:pointer;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);opacity:.85}
+#updbtn:hover{background:#e01e25;color:#fff;opacity:1}
+#updbtn.spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+@media print{#updbtn{display:none}}
 .enmi{width:100%;min-width:260px;font:inherit;font-size:15px;padding:4px 6px;border:2px solid var(--red);background:#fff;resize:vertical;outline:none}
 .enm{cursor:text}.enm.ed{outline:2px solid var(--red);background:#fff;padding:1px 3px}
 .item .nm{flex:1;font-weight:700;font-size:16px}.item .nm small{color:var(--mut);display:block}
@@ -216,6 +221,7 @@ body{overflow:hidden}
   <div class="card" id="cartcard"></div>
  </aside>
 </div>
+<button id="updbtn" onclick="aktualizuj()" title="Odśwież program do najnowszej wersji (potrzebny internet)">⟳</button>
 <div id="bar" onclick="document.getElementById('cartcard').scrollIntoView({behavior:'smooth'})"></div>
 <div id="druk"></div>
 
@@ -250,10 +256,13 @@ const BLA={prz:[1800,2500],fur:[3000,4000],dwu:{4:[10000,12000],5:[12500,15000],
 const D3={fur:[800,950],prs:{4:[3800,5000],5:[4000,5400],6:[4600,6700]},dwu:{4:[1800,1950],5:[1950,2100],6:[2400,2700]}};
 
 const SYS={grzebien:'Grzebień',palisada:'Palisada',zaluzja:'Żaluzja',blacha:'Blacha pełna',d3:'3D (panelowe)'};
+const APP_VER='2026-12-17.2';
 const WIDTHS={ // dostępne szerokości bram
  dwu:{grzebien:[4,5],palisada:[4,5],zaluzja:[4,5],blacha:[4,5,6],d3:[4,5,6]},
  prs:{grzebien:[4,5],palisada:[4,5],zaluzja:[4,5,6],blacha:[4,5,6],d3:[4,5,6]}
 };
+const WIDTHS_PRICE=JSON.parse(JSON.stringify(WIDTHS));
+['dwu','prs'].forEach(k=>Object.keys(WIDTHS[k]).forEach(sy=>{[6,7].forEach(w=>{if(!WIDTHS[k][sy].includes(w))WIDTHS[k][sy].push(w)})}));
 const KINDS={prz:'Przęsło',fur:'Furtka',dwu:'Brama dwuskrzydłowa',prs:'Brama przesuwna'};
 const PAGE={grzebien:{prz:5,fur:6,dwu:7,prs:8},blacha:9,palisada:{prz:10,fur:10,dwu:11,prs:11},zaluzja:12,d3:13};
 
@@ -338,6 +347,22 @@ const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)&
 
 /* ===================== WYCENA POZYCJI ===================== */
 function lookup(o){
+ const w=+o.w;
+ if((o.kind==='dwu'||o.kind==='prs')&&w>=6){
+  const base=(WIDTHS_PRICE[o.kind]&&WIDTHS_PRICE[o.kind][o.sys])||[];
+  if(base.includes(w)){const r0=lookup0(o);if(r0.price!=null)return r0}
+  let kw=0,r=null;
+  for(const x of base.filter(x=>x<w).sort((a,b)=>b-a)){const t=lookup0(Object.assign({},o,{w:x}));if(t.price!=null){kw=x;r=t;break}}
+  if(!r){r=lookup0(Object.assign({},o,{w:5}));kw=5}
+  r.nm=r.nm.replace(', '+kw+' m',', '+w+' m');r.wid=w+' m';
+  if(r.price==null)return r;
+  const per=r.price/kw;r.price=r2(r.price+per*(w-kw));
+  r.flag=r.flag.concat(['Brama '+w+' m: cena wyliczona (poza cennikiem) = cena '+kw+' m + '+(w-kw)+' × '+fmt(r2(per))+' za 1 m — potwierdź']);
+  return r;
+ }
+ return lookup0(o);
+}
+function lookup0(o){
  // o: sys,kind,mat('stal'|'alu'),prof,w,h,orient('poz'|'pion'|'mieszana'),kat,przes
  const m=o.mat==='alu'?1:0,w=+o.w,hraw=num(o.h),hasH=hraw>0,hm=hraw>10?hraw/100:hraw,h=Math.min(6,Math.max(0.3,hm||1.5));
  const hTxt=hasH?PL(hm)+' m':'';
@@ -434,6 +459,35 @@ function migUnits(){(S.vers||[]).forEach(v=>(v.lines||[]).forEach(migTr));(S.lin
 function setWys(id,v){const l=S.lines.find(x=>x.id===id);if(!l)return;l.wys=normM(v);
  if(l.src){const n=num(String(v).replace(',','.'));l.src.h=n>0?n:'';reLine(l)}save();renderCart(true)}
 function renGrp(old){askBox('Nazwa grupy w wycenie.','Zapisz nazwę',n=>{n=(n||'').trim();if(!n)return;S.lines.forEach(l=>{if(l.custom&&l.grupa===old)l.grupa=n});save();renderCart()},{title:'Zmień nazwę',input:old,ph:'np. Elementy dodatkowe'})}
+function renTitle(){askBox('Ten tytuł widać nad wyceną w programie i zapisuje się w pliku.','Zapisz tytuł',n=>{n=(n||'').trim();S.tytul=n||'';save();renderCart()},{title:'Zmień nazwę',input:S.tytul||'Wycena',ph:'np. Wycena — Kowalski'})}
+function notesBox(){
+ const old=document.getElementById('askbox');if(old)old.remove();
+ const d=document.createElement('div');d.id='askbox';
+ d.innerHTML=`<div class="abw" style="width:min(760px,92vw)"><div class="abh">Notatki</div><div class="ab" style="flex-direction:column;align-items:stretch;gap:12px;clip-path:none;padding:16px 20px;width:100%"><textarea class="abn" placeholder="Wpisz swoje notatki do tej wyceny: ustalenia z klientem, terminy, uwagi…">${esc(S.notatki||'')}</textarea><div class="abb" style="justify-content:flex-end"><span class="note" style="color:#bbb;margin-right:auto">Ctrl+Enter zapisuje · Esc zamyka bez zapisu</span><button class="abno">Anuluj</button><button class="abok">Zapisz notatki</button></div></div></div>`;
+ document.body.appendChild(d);const ta=d.querySelector('.abn');
+ const close=()=>{d.remove();document.removeEventListener('keydown',kd,true);window.__abClose=null};
+ const go=()=>{S.notatki=ta.value;save();close();renderCart()};
+ const kd=e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close()}else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();go()}};
+ document.addEventListener('keydown',kd,true);window.__abClose=close;
+ d.querySelector('.abno').onclick=close;d.querySelector('.abok').onclick=go;ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
+}
+async function aktualizuj(){
+ const b=document.getElementById('updbtn');if(b)b.classList.add('spin');
+ try{
+  if(location.protocol==='http:'){
+   const j=await srv('/aktualizuj',{});
+   if(!j.ok)throw new Error(j.error||'błąd');
+   if(j.same){alert('Masz już najnowszą wersję programu ('+APP_VER+').');return}
+   save();askBox('Pobrano nowszą wersję ('+j.ver+'). Program uruchomi się ponownie z Twoją wyceną. Zapisz ją potem, żeby plik miał już nową wersję.','Odśwież',()=>location.reload(),{title:'Nowa wersja'});
+  }else{
+   const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();
+   const m=t.match(/const APP_VER='([^']+)'/);
+   if(m&&m[1]===APP_VER){alert('Masz już najnowszą wersję programu ('+APP_VER+').');return}
+   save();location.href=location.pathname+'?v='+Date.now();
+  }
+ }catch(e){alert('Nie udało się sprawdzić aktualizacji: '+e.message+' (potrzebny internet).')}
+ finally{if(b)b.classList.remove('spin')}
+}
 function setLine2(id,k,v){const l=S.lines.find(x=>x.id===id);if(!l)return;l[k]=String(v).trim();save()}
 function setSzer(id,v){const l=S.lines.find(x=>x.id===id);if(!l)return;
  if(l.src&&(l.src.kind==='dwu'||l.src.kind==='prs')&&WIDTHS[l.src.kind]&&WIDTHS[l.src.kind][l.src.sys]){{const nm=normM(v);l.src.w=num(nm.replace(',','.'));reLine(l);l.sz=nm}}
@@ -454,7 +508,7 @@ function renderCart(keepFocus){
 
  const g={};S.lines.forEach(l=>(g[l.grupa]=g[l.grupa]||[]).push(l));
  const T=totals();
- let h=`<h2>Wycena <span class="pill">${S.lines.length}</span></h2>
+ let h=`<h2 ondblclick="renTitle()" title="Dwuklik = zmień tytuł" style="cursor:text">${esc(S.tytul||'Wycena')} <span class="pill">${S.lines.length}</span></h2>
  <div class="row">
   <div class="f"><label>Klient</label><input type="text" id="kl" value="${esc(S.klient)}" placeholder="imię / firma"></div>
   <div class="f"><label>Telefon</label><input type="text" id="tl" value="${esc(S.tel)}"></div>
@@ -467,6 +521,7 @@ function renderCart(keepFocus){
   <button class="vtab add" onclick="addVer(true)" title="Kopia bieżącej wersji">⧉ kopia</button>
   <button class="vtab add" onclick="addVerSwap()" title="Kopia ze zmianą materiału: stal OC ↔ aluminium (ceny z cennika)">⧉ kopia OC/alu</button>
   <button class="vtab add" onclick="renVer()" title="Zmień nazwę">✎</button>
+  <button class="vtab add" onclick="notesBox()" title="Notatki do tej wyceny">📝 Notatki${S.notatki?' ●':''}</button>
   ${S.vers.length>1?'<button class="vtab add" onclick="delVer()" title="Usuń wersję">🗑</button>':''}</div>`;
  if(!S.lines.length)h+=`<div class="empty">Pusto. Dodaj pozycje z zakładek powyżej.</div>`;
  else{
@@ -494,7 +549,7 @@ const z0=zeros();
   <div><b>RAZEM BRUTTO</b> (do zapłaty)</div><div class="big">${fmt(T.brutto)}</div></div>
  
  <div class="row" style="margin-top:12px">
-  <button class="btn" onclick="printOffer(true)" title="Jedno kliknięcie: PDF zapisuje się sam do folderu Oferty PDF">⚡ Szybki PDF</button>
+  <button class="btn" onclick="printOffer(true)" title="Jedno kliknięcie: PDF zapisuje się sam w folderze, w którym leży ten program (plik .exe)">⚡ Szybki PDF</button>
   <button class="btn g" onclick="printOffer()">🖨 Drukuj / PDF…</button>
   <button class="btn l" onclick="zapisz(false)" title="Zapisz wycenę (wszystkie wersje) do pliku — do późniejszej edycji">💾 Zapisz</button>
   <button class="btn l" onclick="zapisz(true)">Zapisz jako…</button>
@@ -595,7 +650,7 @@ function printOffer2(quick){
  const nm=S.sciezka?baseOf(S.sciezka).replace(/\.[^.]*$/,''):'Oferta '+(S.klient||'bez nazwy')+' '+new Date().toISOString().slice(0,10);
  if(location.protocol==='https:'){msg('W przeglądarce: w oknie wydruku wybierz „Zapisz jako PDF” (Ctrl+P zapamiętuje folder)');setTimeout(()=>window.print(),300);return}
  msg('Zapisuję PDF…');
- fetch(SRV+'/pdf',{method:'POST',body:JSON.stringify({name:nm,dir:dirOf(S.sciezka),open:''})}).then(r=>r.json()).then(j=>{
+ fetch(SRV+'/pdf',{method:'POST',body:JSON.stringify({name:nm,dir:'',open:''})}).then(r=>r.json()).then(j=>{
   if(j.ok)msg('PDF zapisany: '+j.path+' ✓'+(wOpen?'':''));else throw new Error(j.error)
  }).catch(e=>{msg('Szybki PDF niedostępny ('+e.message+') — otwieram okno drukowania');window.print()});
 }
@@ -624,7 +679,7 @@ function renVer(i){if(typeof i==='number'&&i!==S.ver)setVer(i);
 function delVer(){if(S.vers.length<2)return;const vi=S.ver;askBox('Usunąć wersję „'+S.vers[S.ver].n+'” razem z jej pozycjami?','Tak, usuń',()=>{if(S.ver!==vi)setVer(vi);delVer2()})}
 function delVer2(){S.vers.splice(S.ver,1);S.ver=Math.max(0,S.ver-1);const v=S.vers[S.ver];S.lines=v.lines||[];S.rabat=v.rabat||0;save();renderCart()}
 /* ===== zapis / odczyt pliku ===== */
-function paczka(){syncVer();return {typ:'metbron-wycena',v:1,zapisano:new Date().toISOString(),klient:S.klient,tel:S.tel,mail:S.mail||'',miasto:S.miasto,doradca:S.doradca,vat:S.vat,nid:S.nid,ver:S.ver,vers:S.vers}}
+function paczka(){syncVer();return {typ:'metbron-wycena',v:1,zapisano:new Date().toISOString(),klient:S.klient,tel:S.tel,mail:S.mail||'',tytul:S.tytul||'',notatki:S.notatki||'',miasto:S.miasto,doradca:S.doradca,vat:S.vat,nid:S.nid,ver:S.ver,vers:S.vers}}
 function nazwaPliku(){const k=(S.klient||'bez-nazwy').replace(/[\\/:*?"<>|]+/g,'').trim();return 'Wycena '+k+' '+new Date().toISOString().slice(0,10)+(location.protocol==='http:'?'.exe':'.metbron')}
 function msg(t){const e=$('#msg');if(e)e.textContent=t}
 const SRV=location.protocol==='http:'?location.origin:'http://127.0.0.1:9340';
@@ -650,7 +705,7 @@ function wczytaj(txt,nazwa,h,force,sciezka){
  if(!force&&S.lines.length){askBox('Wczytać plik i zastąpić bieżącą wycenę?','Wczytaj',()=>wczytaj(txt,nazwa,h,true,sciezka));return}
  let d;try{d=JSON.parse(txt)}catch(e){alert('To nie jest plik wyceny Metbron');return}
  if(!d||d.typ!=='metbron-wycena'||!Array.isArray(d.vers)||!d.vers.length||d.vers.some(v=>!v||typeof v.n!=='string'||(v.lines&&!Array.isArray(v.lines)))){alert('To nie jest plik wyceny Metbron');return}
- S.klient=d.klient||'';S.tel=d.tel||'';S.mail=d.mail||'';S.miasto=d.miasto||'';S.doradca=d.doradca||'';S.vat='brutto';S.nid=d.nid||1000;
+ S.klient=d.klient||'';S.tel=d.tel||'';S.mail=d.mail||'';S.tytul=d.tytul||'';S.notatki=d.notatki||'';S.miasto=d.miasto||'';S.doradca=d.doradca||'';S.vat='brutto';S.nid=d.nid||1000;
  S.vers=d.vers;migUnits();S.ver=Math.min(d.ver||0,S.vers.length-1);const v=S.vers[S.ver];S.lines=v.lines||[];S.rabat=v.rabat||0;
  plikH=h||null;plikNazwa=nazwa||'';S.sciezka=sciezka||'';save();renderCart();msg('Wczytano: '+(nazwa||'plik')+' ✓');
 }
@@ -677,7 +732,7 @@ function askBox(txt,okTxt,cb,o){o=o||{};
 }
 window.alert=m=>askBox(String(m),'OK',()=>{},{info:true});
 function newQuote(){if(S.lines.length){askBox('Usunąć bieżącą wycenę i zacząć nową?','Tak, nowa wycena',newQuote2);return}newQuote2()}
-function newQuote2(){for(const k in mem)delete mem[k];S.lines=[];S.vers=[{n:'Wersja 1',lines:null,rabat:0}];S.ver=0;plikH=null;plikNazwa='';S.sciezka='';S.klient=S.tel=S.mail=S.miasto=S.doradca='';S.rabat=0;save();renderCart();render()}
+function newQuote2(){for(const k in mem)delete mem[k];S.lines=[];S.vers=[{n:'Wersja 1',lines:null,rabat:0}];S.ver=0;plikH=null;plikNazwa='';S.sciezka='';S.klient=S.tel=S.mail=S.miasto=S.doradca='';S.tytul='';S.notatki='';S.rabat=0;save();renderCart();render()}
 
 /* ===================== UI: ZAKŁADKI ===================== */
 const TABS=[['prz','Przęsła'],['fur','Furtki'],['dwu','Bramy dwuskrzydłowe'],['prs','Bramy przesuwne'],['beton','Beton i portale'],['kat','Dodatki i usługi']];
