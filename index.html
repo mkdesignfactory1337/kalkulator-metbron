@@ -257,7 +257,7 @@ const BLA={prz:[1800,2500],fur:[3000,4000],dwu:{4:[10000,12000],5:[12500,15000],
 const D3={fur:[800,950],prs:{4:[3800,5000],5:[4000,5400],6:[4600,6700]},dwu:{4:[1800,1950],5:[1950,2100],6:[2400,2700]}};
 
 const SYS={grzebien:'Grzebień',palisada:'Palisada',zaluzja:'Żaluzja',blacha:'Blacha pełna',d3:'3D (panelowe)'};
-const APP_VER='2026-12-21.1';
+const APP_VER='2026-12-21.2';
 const WIDTHS={ // dostępne szerokości bram
  dwu:{grzebien:[4,5],palisada:[4,5],zaluzja:[4,5],blacha:[4,5,6],d3:[4,5,6]},
  prs:{grzebien:[4,5],palisada:[4,5],zaluzja:[4,5,6],blacha:[4,5,6],d3:[4,5,6]}
@@ -557,7 +557,6 @@ const z0=zeros();
   <div><b>RAZEM BRUTTO</b> (do zapłaty)</div><div class="big">${fmt(T.brutto)}</div></div>
  
  <div class="row" style="margin-top:12px">
-  <button class="btn" onclick="printOffer(true)" title="Jedno kliknięcie: PDF zapisuje się sam w folderze, w którym leży ten program (plik .exe)">⚡ Szybki PDF</button>
   <button class="btn g" onclick="printOffer()">🖨 Drukuj / PDF…</button>
   <button class="btn l" onclick="zapisz(false)" title="Zapisz wycenę (wszystkie wersje) do pliku — do późniejszej edycji">💾 Zapisz</button>
   <button class="btn l" onclick="zapisz(true)">Zapisz jako…</button>
@@ -668,14 +667,7 @@ function printOffer2(quick){
  html+=pg(OFR.p7,at(401,792,'<div style="font-size:19px">'+esc(dor.n)+'</div>')+(dor.tel?at(427,824,'<div style="font-size:15px">'+esc(dor.tel)+'</div>'):'')+(dor.mail?at(427,851.5,'<div style="font-size:15px">'+esc(dor.mail)+'</div>'):'')+numTab(5+pages));
  $('#druk').innerHTML=html;
  document.getElementById('pgst').textContent='';
- if(!quick){
-  if(location.protocol!=='http:'){window.print();return}
-  msg('Tworzę PDF (pionowo)…');
-  const nm0=S.sciezka?baseOf(S.sciezka).replace(/\.[^.]*$/,''):'Oferta '+(S.klient||'bez nazwy')+' '+new Date().toISOString().slice(0,10);
-  fetch(SRV+'/pdf-dialog',{method:'POST',body:JSON.stringify({name:nm0,dir:''})}).then(r=>r.json()).then(j=>{
-   if(j.ok)msg('PDF zapisany i otwarty: '+j.path+' ✓');else if(j.cancel)msg('Anulowano');else throw new Error(j.error||'błąd')
-  }).catch(e=>{msg('Okno drukowania: wybierz „Zapisz jako PDF”, nie „Microsoft Print to PDF”');window.print()});
-  return}
+ if(!quick){setTimeout(()=>window.print(),50);return}
  const nm=S.sciezka?baseOf(S.sciezka).replace(/\.[^.]*$/,''):'Oferta '+(S.klient||'bez nazwy')+' '+new Date().toISOString().slice(0,10);
  if(location.protocol==='https:'){msg('W przeglądarce: w oknie wydruku wybierz „Zapisz jako PDF” (Ctrl+P zapamiętuje folder)');setTimeout(()=>window.print(),300);return}
  msg('Zapisuję PDF…');
