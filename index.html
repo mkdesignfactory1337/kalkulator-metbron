@@ -257,7 +257,7 @@ const BLA={prz:[1800,2500],fur:[3000,4000],dwu:{4:[10000,12000],5:[12500,15000],
 const D3={fur:[800,950],prs:{4:[3800,5000],5:[4000,5400],6:[4600,6700]},dwu:{4:[1800,1950],5:[1950,2100],6:[2400,2700]}};
 
 const SYS={grzebien:'Grzebień',palisada:'Palisada',zaluzja:'Żaluzja',blacha:'Blacha pełna',d3:'3D (panelowe)'};
-const APP_VER='2026-12-17.4';
+const APP_VER='2026-12-21.1';
 const WIDTHS={ // dostępne szerokości bram
  dwu:{grzebien:[4,5],palisada:[4,5],zaluzja:[4,5],blacha:[4,5,6],d3:[4,5,6]},
  prs:{grzebien:[4,5],palisada:[4,5],zaluzja:[4,5,6],blacha:[4,5,6],d3:[4,5,6]}
@@ -612,12 +612,13 @@ function blokSlot(y,title,sub,rows,sumRows){
  const trs=rows.map(r=>`<tr style="height:${r.h||26}px"><td>${r.lp}</td><td>${esc(r.nazwa)}</td><td>${esc(r.q)}</td><td>${esc(fm(r.sz))}</td><td>${esc(fm(r.wys))}</td><td>${r.cena==null?'<span class="nz">brak ceny</span>':fmt(r.cena)}</td></tr>`).join('');
  const sm=(sumRows||[]).map((x,i,arr)=>{const big=i===arr.length-1;return `<tr class="srow${big?' big':''}"><td colspan="2">${x[0]}</td><td colspan="4" class="rv">${x[1]}</td></tr>`}).join('');
  const cg='<colgroup>'+COLW.map(w=>`<col style="width:${w}px">`).join('')+'</colgroup>';
- return `<div class="blk" style="top:${y}px"><div class="t2">${esc(sub)}</div>
+ return `<div class="blk" style="top:${y}px">${sub?`<div class="t2">${esc(sub)}</div>`:''}
 
  <div class="hd"><table>${cg}<tr><td>Lp.</td><td>Nazwa elementu</td><td>Ilość</td><td>Szerokość</td><td>Wysokość</td><td>Cena</td></tr></table></div>
  <table class="of">${cg}${trs}${sm}</table>
  <svg class="tick" viewBox="0 0 40 44"><polyline points="0.5,13 36,13 27,41 0.5,41" fill="none" stroke="#e01e25" stroke-width="1"/></svg></div>`;
 }
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(e.key==='p'||e.key==='P')){e.preventDefault();printOffer()}},true);/*ctrlP*/
 function printOffer(quick){
  syncVer();const nz=S.vers.reduce((a,v)=>a+(v.lines||[]).filter(l=>!(l.cena>0)).length,0);
  if(nz){askBox(nz+' poz. bez ceny — w ofercie oznaczone „brak ceny”, a suma ich NIE zawiera. Kontynuować?','Kontynuuj',()=>printOffer2(quick));return}
@@ -626,18 +627,34 @@ function printOffer2(quick){
  const at=(x,y,txt)=>`<div style="position:absolute;left:${x}px;top:${y}px;white-space:nowrap">${txt}</div>`;
  const VV=S.vers.filter(v=>(v.lines||[]).length);
  const list=VV.length?VV:[S.vers[S.ver]];
- const CAP=312,SUMH=26;
- const slots=[];
+ const SUMH=26,TOP=132,TOP2=546,BOT=950,HD=96,GAP=40;
+ const pagesL=[];let pgc=null,y=TOP;
+ const newPg=()=>{pgc=[];pagesL.push(pgc);y=TOP};
+ newPg();
  list.forEach(v=>{
   const L=v.lines||[];const title=tytulWersji(L);
   const rab=Math.min(100,Math.max(0,num(v.rabat)));const T=totalsOf(L,v.rabat);
   const sumRows=[['Suma',fmt(T.sum)]];if(rab){sumRows.push(['Rabat '+rab+'%','− '+fmt(T.rab)]);sumRows.push(['Razem po rabacie',fmt(T.after)])}
-  const chunks=[];let cur=[],h=0;
-  L.forEach((l,i)=>{const e=rowH(l);if(cur.length&&h+e>CAP-SUMH*sumRows.length-26){chunks.push(cur);cur=[];h=0}cur.push({lp:i+1,nazwa:pdfNm(l),tw:e>28,h:e,q:l.pn>0?PL(l.pn)+' szt.':PL(l.qty)+(l.unit==='szt.'||l.unit==='kpl.'?'':' '+l.unit),sz:l.sz||'',wys:l.wys||'',cena:l.cena>0?r2(l.qty*l.cena):null});h+=e});
-  if(cur.length)chunks.push(cur);if(!chunks.length)chunks.push([]);
-  const lastH=(chunks[chunks.length-1]).reduce((a,r)=>a+r.h,0)+SUMH*sumRows.length+26;
-  if(lastH>CAP)chunks.push([]);
-  chunks.forEach((ch,ci)=>slots.push({title,sub:v.n+(ci?' (cd.)':''),rows:ch,sum:ci===chunks.length-1?sumRows:null}));
+  const sumH=SUMH*sumRows.length+26;
+  let rows=L.map((l,i)=>{const e=rowH(l);return {lp:i+1,nazwa:pdfNm(l),tw:e>28,h:e,q:l.pn>0?PL(l.pn)+' szt.':PL(l.qty)+(l.unit==='szt.'||l.unit==='kpl.'?'':' '+l.unit),sz:l.sz||'',wys:l.wys||'',cena:l.cena>0?r2(l.qty*l.cena):null}});
+  const needAll=rows.reduce((a,r)=>a+r.h,0)+sumH;
+  /* start wersji: gora strony, albo druga polowa / pod poprzednia tabela; tabela plynie do dolu strony, bez "(cd.)" */
+  if(pgc.length){y=Math.max(TOP2,y+GAP);
+   const fitsHere=y+HD+needAll<=BOT,fitsFresh=TOP+HD+needAll<=BOT;
+   const minHere=y+HD+(rows.length?rows[0].h:0)+(rows.length>1?0:sumH)<=BOT;
+   if(!fitsHere&&(fitsFresh||!minHere))newPg()}
+  let first=true;
+  while(true){
+   const avail=BOT-y-HD;const ch=[];let h=0;
+   while(rows.length&&h+rows[0].h<=avail){h+=rows[0].h;ch.push(rows.shift())}
+   if(!ch.length&&rows.length&&y===TOP){ch.push(rows.shift());h+=ch[0].h}
+   let done=!rows.length&&h+sumH<=avail;
+   if(!rows.length&&!done){while(ch.length>1&&h+sumH>avail){const r=ch.pop();h-=r.h;rows.unshift(r)}done=!rows.length&&h+sumH<=avail}
+   pgc.push({y,title,sub:first?v.n:'',rows:ch,sum:done?sumRows:null});
+   first=false;y=y+HD+h+(done?sumH:0);
+   if(done)break;
+   newPg();
+  }
  });
  const klient=(S.klient||'').trim();
  const kl='font-size:'+Math.max(11,Math.min(19.7,19.7*29/Math.max(1,('Dla: '+klient).length))).toFixed(1)+'px;line-height:24px';
@@ -645,16 +662,20 @@ function printOffer2(quick){
  let html=pg(OFR.p1,at(281,934,'<div style="width:380px;text-align:right;'+kl+'">'+(klient?'Dla: '+esc(klient):'')+'</div>'));
  ['p2','p3','p4'].forEach(k=>{html+=pg(OFR[k])});
  const numTab=n=>at(667,985,'<div style="width:30px;text-align:center;color:#fff;font-size:12px">'+n+'</div>');
- const pages=Math.ceil(slots.length/2);
- for(let i=0;i<pages;i++){
-  const a=slots[2*i],b=slots[2*i+1];
-  html+=pg(OFR.p5,blokSlot(132,a.title,a.sub,a.rows,a.sum)+(b?blokSlot(546,b.title,b.sub,b.rows,b.sum):'')+numTab(5+i));
- }
+ const pages=pagesL.length;
+ pagesL.forEach((P,i)=>{html+=pg(OFR.p5,P.map(b=>blokSlot(b.y,b.title,b.sub,b.rows,b.sum)).join('')+numTab(5+i))});
  const dn=(S.doradca||'').trim();const dor=(!dn||dn===DORADCA_DOMYSLNY.n)?DORADCA_DOMYSLNY:{n:dn,tel:'',mail:''};
  html+=pg(OFR.p7,at(401,792,'<div style="font-size:19px">'+esc(dor.n)+'</div>')+(dor.tel?at(427,824,'<div style="font-size:15px">'+esc(dor.tel)+'</div>'):'')+(dor.mail?at(427,851.5,'<div style="font-size:15px">'+esc(dor.mail)+'</div>'):'')+numTab(5+pages));
  $('#druk').innerHTML=html;
  document.getElementById('pgst').textContent='';
- if(!quick){window.print();return}
+ if(!quick){
+  if(location.protocol!=='http:'){window.print();return}
+  msg('Tworzę PDF (pionowo)…');
+  const nm0=S.sciezka?baseOf(S.sciezka).replace(/\.[^.]*$/,''):'Oferta '+(S.klient||'bez nazwy')+' '+new Date().toISOString().slice(0,10);
+  fetch(SRV+'/pdf-dialog',{method:'POST',body:JSON.stringify({name:nm0,dir:''})}).then(r=>r.json()).then(j=>{
+   if(j.ok)msg('PDF zapisany i otwarty: '+j.path+' ✓');else if(j.cancel)msg('Anulowano');else throw new Error(j.error||'błąd')
+  }).catch(e=>{msg('Okno drukowania: wybierz „Zapisz jako PDF”, nie „Microsoft Print to PDF”');window.print()});
+  return}
  const nm=S.sciezka?baseOf(S.sciezka).replace(/\.[^.]*$/,''):'Oferta '+(S.klient||'bez nazwy')+' '+new Date().toISOString().slice(0,10);
  if(location.protocol==='https:'){msg('W przeglądarce: w oknie wydruku wybierz „Zapisz jako PDF” (Ctrl+P zapamiętuje folder)');setTimeout(()=>window.print(),300);return}
  msg('Zapisuję PDF…');
@@ -688,7 +709,8 @@ function delVer(){if(S.vers.length<2)return;const vi=S.ver;askBox('Usunąć wers
 function delVer2(){S.vers.splice(S.ver,1);S.ver=Math.max(0,S.ver-1);const v=S.vers[S.ver];S.lines=v.lines||[];S.rabat=v.rabat||0;save();renderCart()}
 /* ===== zapis / odczyt pliku ===== */
 function paczka(){syncVer();return {typ:'metbron-wycena',v:1,zapisano:new Date().toISOString(),klient:S.klient,tel:S.tel,mail:S.mail||'',tytul:S.tytul||'',notatki:S.notatki||'',miasto:S.miasto,doradca:S.doradca,vat:S.vat,nid:S.nid,ver:S.ver,vers:S.vers}}
-function nazwaPliku(){const k=(S.klient||'bez-nazwy').replace(/[\\/:*?"<>|]+/g,'').trim();return 'Wycena '+k+' '+new Date().toISOString().slice(0,10)+(location.protocol==='http:'?'.exe':'.metbron')}
+const naMetbron=n=>String(n||'').replace(/\.(exe|json|metbron)$/i,'')+'.metbron';
+function nazwaPliku(ext){const k=(S.klient||'bez-nazwy').replace(/[\\/:*?"<>|]+/g,'').trim();return 'Wycena '+k+' '+new Date().toISOString().slice(0,10)+(ext||(location.protocol==='http:'?'.exe':'.metbron'))}
 function msg(t){const e=$('#msg');if(e)e.textContent=t}
 const SRV=location.protocol==='http:'?location.origin:'http://127.0.0.1:9340';
 const dirOf=p=>(p||'').replace(/[\\/][^\\/]*$/,'');
@@ -697,17 +719,30 @@ async function srv(path,body){const r=await fetch(SRV+path,{method:'POST',body:J
 async function zapisz(jako){
  const txt=JSON.stringify(paczka(),null,1);
  try{
-  const j=(!jako&&S.sciezka)?await srv('/zapisz',{path:S.sciezka,content:txt}):await srv('/zapisz-dialog',{dir:dirOf(S.sciezka),name:S.sciezka?baseOf(S.sciezka):(plikNazwa||nazwaPliku()),content:txt});
+  const j=(!jako&&/\.exe$/i.test(S.sciezka||''))?await srv('/zapisz',{path:S.sciezka,content:txt}):await srv('/zapisz-dialog',{dir:dirOf(S.sciezka),name:S.sciezka?baseOf(S.sciezka).replace(/\.(metbron|json)$/i,'.exe'):(plikNazwa||nazwaPliku()),content:txt});
   if(j.cancel)return;
+  if(!j.ok&&location.protocol==='http:'){askBox('Nie udało się zapisać: '+(j.error||'nieznany błąd')+'. Spróbuj „Zapisz jako…” i wybierz inny folder.','OK',()=>{},{title:'Błąd zapisu',info:true});return}
   if(j.ok){S.sciezka=j.path;plikNazwa=baseOf(j.path);save();msg('Zapisano: '+j.path+' ✓ ('+S.vers.length+' wers.)');return}
- }catch(e){console.warn('serwer zapisu niedostępny',e)}
+ }catch(e){console.warn('serwer zapisu niedostępny',e);if(location.protocol==='http:'){zapiszAwaryjnie(txt);return}}
  try{
   if(window.showSaveFilePicker){
-   if(jako||!plikH)plikH=await showSaveFilePicker({suggestedName:plikNazwa||nazwaPliku(),types:[{description:'Wycena Metbron',accept:{'application/json':['.metbron']}}]});
+   if(jako||!plikH)plikH=await showSaveFilePicker({suggestedName:naMetbron(plikNazwa||nazwaPliku('.metbron')),types:[{description:'Wycena Metbron',accept:{'application/json':['.metbron']}}]});
    const w=await plikH.createWritable();await w.write(txt);await w.close();plikNazwa=plikH.name;msg('Zapisano: '+plikH.name+' ✓ ('+S.vers.length+' wers.)');return;
   }
  }catch(e){if(e&&e.name==='AbortError')return;console.warn(e)}
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=nazwaPliku();document.body.appendChild(a);a.click();a.remove();msg('Pobrano plik '+a.download+' (folder Pobrane)');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=nazwaPliku('.metbron');document.body.appendChild(a);a.click();a.remove();msg('Pobrano plik '+a.download+' (folder Pobrane)');
+}
+// program w tle (exe) nie odpowiada: kopia .metbron (nigdy JSON udający .exe) + jasny komunikat
+async function zapiszAwaryjnie(txt){
+ const info=t=>askBox(t,'OK',()=>{},{title:'Zapisano kopię wyceny',info:true});
+ try{
+  if(window.showSaveFilePicker){
+   const fh=await showSaveFilePicker({suggestedName:naMetbron(plikNazwa||nazwaPliku('.metbron')),types:[{description:'Wycena Metbron',accept:{'application/json':['.metbron']}}]});
+   const w=await fh.createWritable();await w.write(txt);await w.close();
+   info('Program kalkulatora w tle przestał odpowiadać, więc zapisałem kopię wyceny jako „'+fh.name+'”. Zamknij kalkulator, uruchom go ponownie z pulpitu, kliknij 📂 Otwórz, wybierz ten plik i zapisz normalnie.');return}
+ }catch(e){if(e&&e.name==='AbortError')return;console.warn(e)}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=nazwaPliku('.metbron');document.body.appendChild(a);a.click();a.remove();
+ info('Program kalkulatora w tle przestał odpowiadać. Kopia wyceny jest w folderze Pobrane: „'+a.download+'”. Uruchom kalkulator ponownie i otwórz ją przyciskiem 📂 Otwórz.')
 }
 function wczytaj(txt,nazwa,h,force,sciezka){
  if(!force&&S.lines.length){askBox('Wczytać plik i zastąpić bieżącą wycenę?','Wczytaj',()=>wczytaj(txt,nazwa,h,true,sciezka));return}
